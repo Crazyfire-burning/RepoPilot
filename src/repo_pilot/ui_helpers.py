@@ -1,0 +1,272 @@
+'Streamlit 界面共享工具（不含业务流程）。'
+from __future__ import annotations
+_P='duration_ms'
+_O='source'
+_N='_flash'
+_M='passed'
+_L='failed'
+_K='rejected'
+_J='applied'
+_I='approval'
+_H='manager'
+_G='status'
+_F='selected_project_id'
+_E=False
+_D='project'
+_C='project_id'
+_B=True
+_A=None
+import json,shutil,sys
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+import streamlit as st
+ROOT=Path(__file__).resolve().parents[2]
+SRC=Path(__file__).resolve().parents[1]
+if str(SRC)not in sys.path:sys.path.insert(0,str(SRC))
+from repo_pilot.config import get_settings
+from repo_pilot.language.registry import display_name
+from repo_pilot.services.approval_service import ApprovalService
+from repo_pilot.services.project_service import ProjectService
+from repo_pilot.services.report_service import ReportService
+from repo_pilot.services.task_service import TaskService
+from repo_pilot.workspace.manager import WorkspaceManager
+SERIF='"Iowan Old Style", "Palatino Linotype", "Book Antiqua", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif'
+BODY='"Segoe UI Variable", "Segoe UI", system-ui, sans-serif'
+MONO='"Cascadia Mono", "Cascadia Code", Consolas, monospace'
+@st.cache_resource(show_spinner=_E)
+def _build_services(workspace_root:str)->dict[str,Any]:settings=get_settings();manager=WorkspaceManager(settings);return{'settings':settings,_H:manager,_D:ProjectService(settings,manager),'task':TaskService(settings,manager),_I:ApprovalService(settings,manager),'report':ReportService(settings,manager)}
+def get_services()->dict[str,Any]:return _build_services(str(get_settings().workspace_root))
+def inject_css()->_A:st.markdown(f'''
+        <style>
+        :root {{
+            --paper: #ECEFE7;
+            --panel: #F6F7F1;
+            --ink: #1B211D;
+            --muted: #5D675F;
+            --rule: #C6CDC1;
+            --rule-strong: #AEB8A9;
+            --field-rule: #5D675F;
+            --forest: #1E4D3B;
+            --forest-deep: #163B2D;
+            --rust: #B2492F;
+            --brass: #C9A45C;
+            --sidebar-text: #C6D0C4;
+        }}
+        html {{ font-size: 16px; }}
+        body, .stApp {{ background: var(--paper); color: var(--ink); font-family: {BODY}; font-size: 14px; line-height: 1.55; }}
+        [data-testid="stAppViewContainer"], [data-testid="stMain"] {{ background: var(--paper); }}
+        [data-testid="stHeader"] {{ background: transparent; height: 2rem; }}
+        [data-testid="stToolbar"], #MainMenu, [data-testid="stDecoration"], [data-testid="stSidebarNav"] {{ visibility: hidden; display: none; }}
+        .block-container {{ max-width: 1360px; padding: .45rem 1.5rem 2rem 1.5rem; }}
+        [data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"], .stButton button, input, textarea {{ font-family: {BODY}; font-size: 14px; line-height: 1.55; }}
+        h1, h2, h3, h4, .mast-title, .ledger strong, .project-strip b, .flow b {{
+            font-family: {SERIF}; font-weight: 600; letter-spacing: -.015em; color: var(--ink);
+        }}
+        h1 span, h2 span, h3 span, h4 span, [data-testid="stHeadingWithActionElements"], [data-testid="stHeadingWithActionElements"] * {{ font-family: {SERIF} !important; }}
+        h1 {{ font-size: 1.9rem !important; }}
+        h2 {{ font-size: 1.3rem !important; margin: .9rem 0 .3rem !important; }}
+        h3 {{ font-size: 1.1rem !important; margin: .7rem 0 .2rem !important; }}
+        h4 {{ font-size: .98rem !important; }}
+        p {{ max-width: 76ch; }}
+        a {{ color: var(--forest); }}
+        .sr-only {{ position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }}
+        .mast {{ border-bottom: 1px solid var(--rule); padding: .1rem 0 .7rem; margin-bottom: .55rem; }}
+        .mast-title {{ font-size: 2.1rem; line-height: 1.15; letter-spacing: -.02em; }}
+        .mast p {{ margin: .3rem 0 0; color: var(--muted); font-size: .9rem; max-width: 78ch; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }}
+        .ledger {{ display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--rule-strong); border-bottom: 1px solid var(--rule-strong); margin: .25rem 0 1rem; }}
+        .ledger > div {{ padding: .5rem .8rem; border-right: 1px solid var(--rule-strong); }}
+        .ledger > div:last-child {{ border-right: 0; }}
+        .ledger span, .project-strip span {{ display: block; font-family: {MONO}; font-size: .75rem; color: var(--muted); margin-bottom: .05rem; }}
+        .ledger strong {{ font-size: 1.4rem; display: block; }}
+        .ledger .ledger-text {{ font-size: 1.05rem; padding-top: .18rem; }}
+        .ledger .attention, .side-pending b {{ color: var(--rust); }}
+        .hair {{ border-top: 1px solid var(--rule-strong); margin: .55rem 0; }}
+        .flow {{ display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--rule-strong); border-bottom: 1px solid var(--rule-strong); margin: .8rem 0 .3rem; }}
+        .flow > div {{ padding: .55rem .8rem; border-right: 1px solid var(--rule-strong); }}
+        .flow > div:last-child {{ border-right: 0; }}
+        .flow span {{ font-family: {MONO}; font-size: .75rem; color: var(--muted); }}
+        .flow b {{ display: block; font-size: 1rem; margin: .05rem 0; }}
+        .flow p {{ margin: 0; color: var(--muted); font-size: .74rem; }}
+        .project-strip {{ display: grid; grid-template-columns: 1.2fr .6fr .6fr 1fr; border-top: 1px solid var(--rule-strong); border-bottom: 1px solid var(--rule-strong); }}
+        .project-strip > div {{ padding: .4rem .7rem; border-right: 1px solid var(--rule-strong); }}
+        .project-strip > div:last-child {{ border-right: 0; }}
+        .project-strip b {{ display: block; font-size: 1rem; }}
+        .pending-note {{ color: var(--rust); font-size: .82rem; margin-top: .55rem; }}
+        .side-pending {{ color: var(--sidebar-text); font-family: {MONO}; font-size: .75rem; margin: .45rem 0 .1rem; }}
+        .brand {{ font-family: {SERIF}; font-size: 1.55rem; font-weight: 600; color: #F2F4EC; letter-spacing: -.02em; line-height: 1.1; }}
+        .brand-sub {{ color: #8E9A8D; font-size: .72rem; margin: .2rem 0 1rem; }}
+        .side-rule {{ border-top: 1px solid #354039; margin: .7rem 0; }}
+        .side-note {{ color: #8E9A8D; font-size: .72rem; line-height: 1.6; overflow-wrap: anywhere; }}
+        .side-note b {{ color: #CDD6C9; font-weight: 600; }}
+        [data-testid="stSidebar"] {{ background: var(--ink); }}
+        [data-testid="stSidebar"] a {{ color: var(--sidebar-text) !important; text-decoration: none; display: block; padding: .2rem .55rem; border-left: 2px solid transparent; font-family: {BODY} !important; font-size: .84rem !important; }}
+        [data-testid="stSidebar"] a span {{ font-family: {BODY} !important; font-size: .84rem !important; }}
+        [data-testid="stSidebar"] a:hover {{ color: #FFFFFF !important; background: transparent !important; border-left-color: #788A79; }}
+        body:has(.page-home) [data-testid="stSidebar"] a[href=""],
+        body:has(.page-projects) [data-testid="stSidebar"] a[href$="Projects"],
+        body:has(.page-workbench) [data-testid="stSidebar"] a[href$="Workbench"],
+        body:has(.page-approval) [data-testid="stSidebar"] a[href$="Approval"],
+        body:has(.page-reports) [data-testid="stSidebar"] a[href$="Reports"] {{
+            color: #FFFFFF !important; border-left-color: var(--brass) !important; background: transparent !important;
+        }}
+        [class*="st-key-rp-panel"] {{ background: var(--panel) !important; border: 1px solid var(--rule-strong) !important; border-radius: 2px !important; padding: .65rem .85rem !important; }}
+        [data-testid="stForm"] {{ border: 1px solid var(--rule-strong); border-radius: 2px; padding: .8rem 1rem; background: var(--panel); }}
+        .stButton button, button[kind] {{ border-radius: 2px !important; border: 1px solid var(--ink) !important; font-weight: 600; font-size: .82rem; min-height: 2rem; box-shadow: none !important; }}
+        .stButton button[kind="primary"] {{ background: var(--forest) !important; border-color: var(--forest) !important; color: #F4F6EF !important; }}
+        .stButton button[kind="primary"]:hover {{ background: var(--forest-deep) !important; border-color: var(--forest-deep) !important; }}
+        .stButton button:hover {{ border-color: var(--forest) !important; color: var(--forest) !important; }}
+        .stButton button[kind="primary"]:hover {{ color: #FFFFFF !important; }}
+        [data-testid="stPopoverButton"] button, button[data-testid="stPopoverButton"] {{ background: transparent !important; border: 1px solid var(--ink) !important; color: var(--ink) !important; border-radius: 2px !important; min-height: 2rem; font-size: .82rem; }}
+        [data-testid="stPopoverButton"] button:hover {{ border-color: var(--forest) !important; color: var(--forest) !important; }}
+        [data-baseweb="input"], [data-baseweb="textarea"] {{ border: 1px solid var(--field-rule) !important; border-radius: 2px !important; background: var(--panel) !important; }}
+        [data-baseweb="select"] > div {{ border: 1px solid var(--field-rule) !important; border-radius: 2px !important; background: var(--panel) !important; }}
+        [data-baseweb="input"] input, [data-baseweb="textarea"] textarea, [data-baseweb="select"] input {{ border: 0 !important; background: transparent !important; color: var(--ink) !important; }}
+        [data-baseweb="input"]:focus-within, [data-baseweb="textarea"]:focus-within, [data-baseweb="select"] > div:focus-within {{ outline: 2px solid var(--forest); outline-offset: 1px; }}
+        input:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, [role="tab"]:focus-visible {{ outline: 2px solid var(--forest) !important; outline-offset: 2px !important; }}
+        [data-testid="stSidebar"] a:focus-visible {{ outline-color: var(--brass) !important; }}
+        [data-testid="stPageLink"] a, [data-testid="stPageLink"] a span, a[data-testid="stPageLink-NavLink"], a[data-testid="stPageLink-NavLink"] span {{ font-family: {SERIF} !important; font-size: 1.05rem !important; color: var(--forest) !important; text-decoration: none; }}
+        [data-testid="stPageLink"] a {{ border-bottom: 1px solid transparent; padding-bottom: 1px; }}
+        [data-testid="stPageLink"] a:hover {{ border-bottom-color: var(--forest); }}
+        [data-testid="stTabs"] [role="tablist"] {{ gap: 1.25rem; }}
+        [data-testid="stTabs"] button[role="tab"] {{ font-size: .84rem; border-radius: 0; padding: .35rem 0; color: var(--muted); }}
+        [data-testid="stTabs"] button[aria-selected="true"] {{ color: var(--forest) !important; border-bottom: 2px solid var(--forest) !important; }}
+        [data-testid="stDataFrame"] {{ border: 1px solid var(--rule-strong) !important; border-radius: 2px !important; }}
+        [data-testid="stDataFrame"] [role="columnheader"] {{ background: var(--panel) !important; font-family: {MONO} !important; font-size: .7rem !important; }}
+        [data-testid="stCode"], [data-testid="stCode"] pre, pre {{ border-radius: 2px !important; border: 1px solid var(--rule-strong) !important; background: var(--panel) !important; }}
+        code {{ background: #E2E7DD !important; color: var(--ink) !important; border-radius: 2px; font-family: {MONO}; font-size: .82rem; }}
+        [data-testid="stAlert"] {{ background: var(--panel) !important; border: 1px solid var(--rule-strong) !important; border-radius: 2px !important; color: var(--ink) !important; }}
+        [data-testid="stAlert"] svg {{ display: none; }}
+        [data-testid="stExpander"] {{ border: 1px solid var(--rule); border-radius: 2px; }}
+        hr {{ margin: .7rem 0 !important; border: 0 !important; border-top: 1px solid var(--rule-strong) !important; }}
+        ::selection {{ background: #C9D5C2; color: var(--ink); }}
+        [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"],
+        [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] span {{
+            font-family: {BODY}!important; font-size: .84rem !important; color: var(--sidebar-text) !important;
+            border-radius: 0 !important; padding: .2rem .55rem !important;
+        }}
+        [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"]:hover {{
+            color: #FFFFFF !important; border-left-color: #788A79 !important; background: transparent !important;
+        }}
+        body:has(.page-home) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href=""],
+        body:has(.page-projects) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Projects"],
+        body:has(.page-workbench) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Workbench"],
+        body:has(.page-approval) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Approval"],
+        body:has(.page-reports) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Reports"] {{
+            color: #FFFFFF !important; border-left-color: var(--brass) !important; background: transparent !important;
+        }}
+        body:has(.page-home) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href=""] span,
+        body:has(.page-projects) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Projects"] span,
+        body:has(.page-workbench) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Workbench"] span,
+        body:has(.page-approval) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Approval"] span,
+        body:has(.page-reports) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Reports"] span {{
+            color: #FFFFFF !important;
+        }}
+        [class*="st-key-confirm_delete"] button {{ background: var(--rust) !important; border-color: var(--rust) !important; color: #FFF7F1 !important; }}
+        [data-testid="stAlertContainer"], [data-testid^="stAlertContent"] {{
+            background: var(--panel) !important; color: var(--ink) !important;
+        }}
+        [data-testid="stAlertContainer"] {{ border: 0 !important; }}
+        [data-testid="stSelectbox"] .react-aria-ComboBox > div {{
+            border: 1px solid var(--field-rule) !important; border-radius: 2px !important; background: var(--panel) !important;
+        }}
+        [data-testid="stTextInput"] div:has(> input), [data-testid="stTextArea"] div:has(> textarea) {{
+            border: 1px solid var(--field-rule) !important; border-radius: 2px !important; background: var(--panel) !important;
+        }}
+                @media (max-width: 900px) {{
+            .block-container {{ padding: .45rem .9rem 2rem; }}
+            .ledger, .flow {{ grid-template-columns: repeat(2, 1fr); }}
+            .project-strip {{ grid-template-columns: repeat(2, 1fr); }}
+            .mast-title {{ font-size: 1.7rem; }}
+        }}
+        </style>
+        ''',unsafe_allow_html=_B)
+def sidebar_nav(active:str='home')->_A:
+	settings=get_settings();services=get_services();pending=services['task'].list_pending_approvals()
+	with st.sidebar:
+		st.markdown('<div class="brand">RepoPilot</div><div class="brand-sub">代码仓库理解 / 协同修复</div>',unsafe_allow_html=_B);page_link('app.py',label='总览');page_link('pages/1_Projects.py',label='项目');page_link('pages/2_Workbench.py',label='工作台');page_link('pages/3_Approval.py',label='审批');page_link('pages/4_Reports.py',label='报告')
+		if pending:st.markdown(f'<div class="side-pending">待审批 <b>{len(pending)}</b></div>',unsafe_allow_html=_B)
+		st.markdown('<div class="side-rule"></div>',unsafe_allow_html=_B);mode='LLM'if settings.llm_enabled else'离线确定性';root=str(settings.workspace_root);short='workspace/';st.markdown(f'<div class="side-note">运行模式<br><b>{mode}</b></div><div class="side-note" style="margin-top:.55rem" title="{root}">数据目录<br>{short}</div>',unsafe_allow_html=_B)
+	st.markdown(f'<div class="page-{active}" aria-hidden="true"></div>',unsafe_allow_html=_B)
+def page_link(page:str,label:str,icon:str|_A=_A)->_A:
+	'多页导航链接；图标参数保留兼容，视觉上不显示表情符号。'
+	try:st.page_link(page,label=label)
+	except Exception:st.markdown(f"**{label}**")
+def hero(title:str,subtitle:str,badges:list[str]|_A=_A)->_A:st.markdown(f'<h1 class="sr-only">{title}</h1><div class="mast"><div class="mast-title" aria-hidden="true">{title}</div><p>{subtitle}</p></div>',unsafe_allow_html=_B)
+def project_selector(*,key:str='project_select',sidebar:bool=_B,label:str='当前项目')->str|_A:
+	services=get_services();projects=services[_D].list_projects()
+	if not projects:st.info('还没有项目，请先在「项目管理」导入一个仓库。');return
+	labels={f"{item["name"]} · {item[_C]}":item[_C]for item in projects};current=st.session_state.get(_F);options=list(labels);default_index=next((index for(index,item)in enumerate(projects)if item[_C]==current),0);container=st.sidebar if sidebar else st;choice=container.selectbox(label,options,index=default_index,key=key);project_id=labels[choice];st.session_state[_F]=project_id;return project_id
+def selected_project_id()->str|_A:
+	services=get_services();projects=services[_D].list_projects()
+	if not projects:return
+	current=st.session_state.get(_F)
+	if current and any(item[_C]==current for item in projects):return current
+	return projects[0][_C]
+def format_bytes(size:int)->str:
+	value=float(size or 0)
+	for unit in('B','KB','MB','GB'):
+		if value<1024 or unit=='GB':return f"{value:.1f} {unit}"if unit!='B'else f"{int(value)} B"
+		value/=1024
+	return f"{value:.1f} GB"
+def format_time(value:str|_A)->str:
+	if not value:return'—'
+	try:
+		parsed=datetime.fromisoformat(value.replace('Z','+00:00'))
+		if parsed.tzinfo is not _A:parsed=parsed.astimezone()
+		return parsed.strftime('%Y-%m-%d %H:%M')
+	except ValueError:return value[:19].replace('T',' ')
+def language_text(languages:dict[str,int])->str:
+	if not languages:return'未识别'
+	merged:dict[str,int]={}
+	for(language,count)in languages.items():name=display_name(language);merged[name]=merged.get(name,0)+count
+	return'、'.join(f"{name} ×{count}"for(name,count)in sorted(merged.items(),key=lambda item:-item[1]))
+STATUS_LABELS={'created':'已创建','running':'运行中','awaiting_approval':'等待审批',_J:'已应用','validated':'验证通过',_K:'已拒绝',_L:'失败','completed':'已完成','cancelled':'已取消'}
+APPROVAL_LABELS={'pending':'待审批','approved':'已批准',_K:'已拒绝','revision_requested':'要求修改',_J:'已应用','stale':'已过期'}
+VALIDATION_LABELS={_M:'通过',_L:'失败','error':'错误','skipped':'跳过'}
+def status_label(status:str|_A)->str:return STATUS_LABELS.get(status or'',status or'—')
+def approval_status_label(status:str|_A)->str:return APPROVAL_LABELS.get(status or'',status or'—')
+def validation_status_label(status:str|_A)->str:return VALIDATION_LABELS.get(status or'',status or'—')
+def flash(message:str,kind:str='success')->_A:st.session_state.setdefault(_N,[]).append((kind,message))
+def render_flash()->_A:
+	for(kind,message)in st.session_state.pop(_N,[]):getattr(st,kind,st.info)(message)
+def error_block(exc:Exception|str,context:str='操作未完成')->_A:
+	raw=str(exc);message=raw
+	if isinstance(exc,PermissionError):message='没有权限访问该路径，请检查目录权限或改用可写目录。'
+	elif'not found'in raw.lower()or'不存在'in raw or'NotFound'in raw:message='目标不存在，可能已被移动或删除。'
+	elif'sha'in raw.lower()or'hash'in raw.lower():message='文件内容已变化，操作被安全拒绝。'
+	st.error(f"{context}：{message}")
+	with st.expander('技术详情',expanded=_E):st.code(raw,language='text')
+def render_evidence(evidence:list[dict[str,Any]],*,limit:int=30)->_A:
+	B='end_line';A='start_line'
+	if not evidence:st.caption('暂无证据记录。');return
+	rows=[]
+	for item in evidence[:limit]:
+		location=item.get('path','')
+		if item.get(A):
+			location+=f":{item[A]}"
+			if item.get(B)and item[B]!=item[A]:location+=f"-{item[B]}"
+		rows.append({'ID':item.get('evidence_id'),'类型':item.get('kind'),'位置':location,'说明':item.get('description'),'来源':item.get(_O,'local'),'片段':(item.get('snippet')or'').replace('\n',' ')[:160]})
+	st.dataframe(rows,use_container_width=_B,hide_index=_B)
+def render_tool_trace(trace:list[dict[str,Any]],*,limit:int=40)->_A:
+	if not trace:st.caption('暂无工具调用记录。');return
+	rows=[]
+	for item in trace[:limit]:rows.append({'工具':item.get('tool'),'来源':item.get(_O,'local'),'结果':'成功'if item.get('ok')else'失败','参数':json.dumps(item.get('args')or{},ensure_ascii=_E)[:120]})
+	st.dataframe(rows,use_container_width=_B,hide_index=_B)
+def render_validation_strip(validation:dict[str,Any]|_A)->_A:
+	A='summary'
+	if not validation:st.caption('尚未生成验证报告。');return
+	checks=validation.get('checks')or[];commands=validation.get('commands')or[];passed=sum(1 for check in checks if(check.get(_G)or check.get('ok'))in{_M,_B});duration=sum(int(command.get(_P)or 0)for command in commands);cols=st.columns(3);cols[0].metric('验证结果',validation_status_label(validation.get(_G)));cols[1].metric('检查项',f"{passed}/{len(checks)}"if checks else'—');cols[2].metric('耗时',f"{duration/1000:.1f}s"if duration else'—')
+	if validation.get(A):st.caption(validation[A])
+def rollback_application(project_id:str,run_id:str)->int:
+	'Restore files changed by an applied patch from the run backup.';services=get_services();application=services[_I].get_application(project_id,run_id)
+	if application is _A:raise RuntimeError('找不到该次 Patch 的应用记录')
+	backup_dir=Path(application.backup_dir);working=services[_H].working_access(project_id);restored=0
+	for rel in application.files:
+		backup=backup_dir/rel
+		if backup.exists():working.write_text(rel,backup.read_text(encoding='utf-8'));restored+=1
+	services[_D].reindex(project_id);return restored
+def show_error(message:str|_A)->_A:
+	if message:st.error(message)
+def friendly_checks(checks:list[dict[str,Any]])->list[dict[str,Any]]:labels={'name':'检查项','kind':'类型',_G:'状态','ok':'结果','detail':'说明','message':'说明','severity':'严重程度','confidence':'置信度',_P:'耗时(ms)'};return[{labels.get(key,key):value for(key,value)in check.items()}for check in checks]
+def lexer_for(language:str)->str:J='markdown';I='yaml';H='toml';G='json';F='cpp';E='tsx';D='typescript';C='javascript';B='java';A='python';mapping={A:A,B:B,C:C,D:D,E:E,'c':'c',F:F,G:G,H:H,I:I,J:J};return mapping.get(language or'','text')

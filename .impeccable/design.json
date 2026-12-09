@@ -1,0 +1,336 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T11:45:14+00:00",
+  "source": {
+    "kind": "project",
+    "designMdPath": "DESIGN.md"
+  },
+  "colorMeta": {
+    "blueprint-gray": {
+      "displayName": "Blueprint Gray-Green",
+      "role": "neutral",
+      "canonical": "#ECEFE7",
+      "tonalRamp": [
+        "#1F221B",
+        "#404931",
+        "#606E49",
+        "#819362",
+        "#9EAD85",
+        "#BBC6A9",
+        "#D8DECE",
+        "#F0F1EE"
+      ]
+    },
+    "drafting-paper": {
+      "displayName": "Drafting Paper",
+      "role": "neutral",
+      "canonical": "#F6F7F1",
+      "tonalRamp": [
+        "#22231A",
+        "#484E2D",
+        "#6C7543",
+        "#919C59",
+        "#ACB57D",
+        "#C5CBA4",
+        "#DEE1CB",
+        "#F1F2ED"
+      ]
+    },
+    "graphite-ink": {
+      "displayName": "Graphite Ink",
+      "role": "neutral",
+      "canonical": "#1B211D",
+      "tonalRamp": [
+        "#1D201E",
+        "#37433B",
+        "#536559",
+        "#6E8776",
+        "#8FA396",
+        "#B0BFB5",
+        "#D2DAD5",
+        "#EFF1EF"
+      ]
+    },
+    "faded-graphite": {
+      "displayName": "Faded Graphite",
+      "role": "neutral",
+      "canonical": "#5D675F",
+      "tonalRamp": [
+        "#1E1F1E",
+        "#3A403B",
+        "#576059",
+        "#748177",
+        "#949E96",
+        "#B4BBB5",
+        "#D4D8D5",
+        "#EFF0EF"
+      ]
+    },
+    "blueprint-rule": {
+      "displayName": "Blueprint Rule",
+      "role": "neutral",
+      "canonical": "#C6CDC1",
+      "tonalRamp": [
+        "#1E201D",
+        "#3C4437",
+        "#5A6652",
+        "#78886D",
+        "#97A48E",
+        "#B6BFB0",
+        "#D5DBD2",
+        "#F0F1EF"
+      ]
+    },
+    "blueprint-rule-strong": {
+      "displayName": "Strong Blueprint Rule",
+      "role": "neutral",
+      "canonical": "#AEB8A9",
+      "tonalRamp": [
+        "#1E201D",
+        "#3B4337",
+        "#596553",
+        "#77866F",
+        "#96A38F",
+        "#B5BEB1",
+        "#D5DAD2",
+        "#EFF1EF"
+      ]
+    },
+    "pine-ink": {
+      "displayName": "Pine Ink",
+      "role": "primary",
+      "canonical": "#1E4D3B",
+      "tonalRamp": [
+        "#172620",
+        "#225843",
+        "#338465",
+        "#45B087",
+        "#6CC6A3",
+        "#98D7BF",
+        "#C4E8DA",
+        "#ECF3F1"
+      ]
+    },
+    "red-pencil": {
+      "displayName": "Red Pencil",
+      "role": "secondary",
+      "canonical": "#B2492F",
+      "tonalRamp": [
+        "#281915",
+        "#61281A",
+        "#913C26",
+        "#C24F33",
+        "#D4755E",
+        "#E19F8E",
+        "#EEC8BE",
+        "#F5EDEB"
+      ]
+    },
+    "aged-brass": {
+      "displayName": "Aged Brass",
+      "role": "tertiary",
+      "canonical": "#C9A45C",
+      "tonalRamp": [
+        "#272116",
+        "#5C471E",
+        "#8A6B2E",
+        "#B88E3D",
+        "#CCA966",
+        "#DBC394",
+        "#EBDDC2",
+        "#F4F1EB"
+      ]
+    },
+    "sidebar-text": {
+      "displayName": "Muted Sage",
+      "role": "neutral",
+      "canonical": "#C6D0C4",
+      "tonalRamp": [
+        "#1D211D",
+        "#394436",
+        "#556651",
+        "#71886D",
+        "#91A58D",
+        "#B2C0B0",
+        "#D3DBD2",
+        "#EFF1EF"
+      ]
+    },
+    "button-ink": {
+      "displayName": "Paper White",
+      "role": "neutral",
+      "canonical": "#F4F6EF",
+      "tonalRamp": [
+        "#21231A",
+        "#454E2C",
+        "#677642",
+        "#899D58",
+        "#A5B67C",
+        "#C0CCA4",
+        "#DBE2CB",
+        "#F1F2ED"
+      ]
+    },
+    "pine-hover": {
+      "displayName": "Deep Pine Hover",
+      "role": "primary",
+      "canonical": "#163B2D",
+      "tonalRamp": [
+        "#172620",
+        "#215944",
+        "#328666",
+        "#42B288",
+        "#6AC8A4",
+        "#97D8C0",
+        "#C4E9DB",
+        "#ECF4F1"
+      ]
+    }
+  },
+  "typographyMeta": {
+    "display": {
+      "purpose": "Page masthead, the title of the engineering record.",
+      "sample": "RepoPilot"
+    },
+    "headline": {
+      "purpose": "Standalone page headings and major document titles.",
+      "sample": "修复审批"
+    },
+    "title": {
+      "purpose": "Section headings such as 启动 and 当前项目.",
+      "sample": "当前项目"
+    },
+    "body": {
+      "purpose": "Controls, descriptions, and table content.",
+      "sample": "导入仓库，基于代码证据完成项目理解。"
+    },
+    "label": {
+      "purpose": "Machine facts: run IDs, paths, counts, and ledger labels.",
+      "sample": "run-b245625002"
+    }
+  },
+  "shadows": [],
+  "motion": [],
+  "breakpoints": [
+    {
+      "name": "compact",
+      "value": "900px"
+    }
+  ],
+  "components": [
+    {
+      "id": "button-primary",
+      "name": "Primary Button",
+      "kind": "button",
+      "description": "The one decisive action in a task region, used for approval or starting a run.",
+      "refersTo": [
+        "button-primary"
+      ],
+      "html": "<button class=\"ds-button ds-button--primary\" type=\"button\">批准并应用</button>",
+      "css": ".ds-button{font-family:\"Segoe UI Variable\",\"Segoe UI\",system-ui,sans-serif;font-size:.82rem;font-weight:600;line-height:1.2;border-radius:2px;border:1px solid transparent;padding:.25rem .8rem;min-height:2rem;cursor:pointer;transition:none}.ds-button:focus-visible{outline:2px solid #C9A45C;outline-offset:2px}.ds-button--primary{background:#1E4D3B;border-color:#1E4D3B;color:#F4F6EF}.ds-button--primary:hover{background:#163B2D;border-color:#163B2D;color:#FFFFFF}"
+    },
+    {
+      "id": "button-secondary",
+      "name": "Secondary Button",
+      "kind": "button",
+      "description": "Outlined alternative for reject, revise, and non-destructive navigation actions.",
+      "refersTo": [
+        "button-secondary"
+      ],
+      "html": "<button class=\"ds-button ds-button--secondary\" type=\"button\">拒绝</button>",
+      "css": ".ds-button--secondary{background:transparent;border-color:#1B211D;color:#1B211D}.ds-button--secondary:hover{background:transparent;border-color:#1E4D3B;color:#1E4D3B}"
+    },
+    {
+      "id": "panel",
+      "name": "Functional Panel",
+      "kind": "card",
+      "description": "One bordered Drafting Paper region for a single job, such as 启动 or 当前项目.",
+      "refersTo": [
+        "panel"
+      ],
+      "html": "<section class=\"ds-panel\"><h3 class=\"ds-panel__title\">当前项目</h3><p class=\"ds-panel__meta\">8 个文件 / 17 个符号</p></section>",
+      "css": ".ds-panel{background:#F6F7F1;border:1px solid #AEB8A9;border-radius:2px;padding:.65rem .85rem;color:#1B211D;font-family:\"Segoe UI Variable\",\"Segoe UI\",system-ui,sans-serif}.ds-panel__title{font-family:\"Iowan Old Style\",\"Palatino Linotype\",Georgia,serif;font-size:1.3rem;font-weight:600;line-height:1.3;margin:0 0 .3rem}.ds-panel__meta{font-family:\"Cascadia Mono\",\"Cascadia Code\",Consolas,monospace;font-size:.67rem;color:#5D675F;margin:.25rem 0 0}"
+    },
+    {
+      "id": "nav-link",
+      "name": "Rail Navigation Link",
+      "kind": "nav",
+      "description": "Sentence-case navigation on the Graphite Ink rail; active state is text plus a brass left rule, never a filled pill.",
+      "refersTo": [
+        "nav-link"
+      ],
+      "html": "<nav class=\"ds-rail\" aria-label=\"主导航\"><a class=\"ds-nav-link is-active\" href=\"#\">总览</a><a class=\"ds-nav-link\" href=\"#\">项目</a><a class=\"ds-nav-link\" href=\"#\">工作台</a></nav>",
+      "css": ".ds-rail{background:#1B211D;padding:.8rem;width:220px;font-family:\"Segoe UI Variable\",\"Segoe UI\",system-ui,sans-serif}.ds-nav-link{display:block;color:#C6D0C4;text-decoration:none;font-size:.84rem;line-height:1.5;padding:.2rem .55rem;border-left:2px solid transparent}.ds-nav-link:hover{color:#FFFFFF;border-left-color:#788A79;background:transparent}.ds-nav-link.is-active{color:#FFFFFF;border-left-color:#C9A45C;background:transparent}"
+    },
+    {
+      "id": "input",
+      "name": "Text Input / Textarea",
+      "kind": "input",
+      "description": "Paper field for task descriptions and approval comments; 2px radius, 1px rule.",
+      "refersTo": [
+        "input"
+      ],
+      "html": "<label class=\"ds-field\"><span class=\"ds-field__label\">任务描述</span><textarea class=\"ds-input\" rows=\"3\" placeholder=\"描述你要理解或修复的问题\"></textarea></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:.2rem;font-family:\"Segoe UI Variable\",\"Segoe UI\",system-ui,sans-serif}.ds-field__label{color:#1B211D;font-size:.82rem;font-weight:600}.ds-input{background:#F6F7F1;border:1px solid #AEB8A9;border-radius:2px;padding:.35rem .6rem;color:#1B211D;font:inherit;font-size:.875rem;line-height:1.55;resize:vertical}.ds-input::placeholder{color:#5D675F}.ds-input:focus-visible{outline:2px solid #1E4D3B;outline-offset:1px;border-color:#1E4D3B}"
+    },
+    {
+      "id": "status-ledger",
+      "name": "Status Ledger",
+      "kind": "custom",
+      "description": "Four ruled cells of project/run/pending/mode status, used directly under the masthead.",
+      "refersTo": [
+        "ledger"
+      ],
+      "html": "<div class=\"ds-ledger\"><div><span>项目</span><strong>1</strong></div><div><span>运行记录</span><strong>1</strong></div><div><span>待审批</span><strong class=\"is-alert\">1</strong></div><div><span>运行模式</span><strong class=\"is-text\">离线</strong></div></div>",
+      "css": ".ds-ledger{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #AEB8A9;border-bottom:1px solid #AEB8A9;font-family:\"Segoe UI Variable\",\"Segoe UI\",system-ui,sans-serif}.ds-ledger>div{padding:.5rem .8rem;border-right:1px solid #AEB8A9}.ds-ledger>div:last-child{border-right:0}.ds-ledger span{display:block;font-family:\"Cascadia Mono\",\"Cascadia Code\",Consolas,monospace;font-size:.67rem;color:#5D675F;margin-bottom:.05rem}.ds-ledger strong{display:block;font-family:\"Iowan Old Style\",\"Palatino Linotype\",Georgia,serif;font-size:1.4rem;font-weight:600;line-height:1.2;color:#1B211D}.ds-ledger strong.is-text{font-size:1.05rem;padding-top:.18rem}.ds-ledger strong.is-alert{color:#B2492F}"
+    },
+    {
+      "id": "workflow-strip",
+      "name": "Workflow Strip",
+      "kind": "custom",
+      "description": "Four-step ruled sequence: import, retrieve, approve, verify. Use only for real ordered processes.",
+      "refersTo": [
+        "flow"
+      ],
+      "html": "<div class=\"ds-flow\"><div><span>01</span><b>导入</b><p>source / working</p></div><div><span>02</span><b>检索</b><p>文件 / 符号 / 依赖</p></div><div><span>03</span><b>审批</b><p>Patch / 风险 / hash</p></div><div><span>04</span><b>验证</b><p>测试 / Diff / 报告</p></div></div>",
+      "css": ".ds-flow{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #AEB8A9;border-bottom:1px solid #AEB8A9;font-family:\"Segoe UI Variable\",\"Segoe UI\",system-ui,sans-serif}.ds-flow>div{padding:.55rem .8rem;border-right:1px solid #AEB8A9}.ds-flow>div:last-child{border-right:0}.ds-flow span{font-family:\"Cascadia Mono\",\"Cascadia Code\",Consolas,monospace;font-size:.65rem;color:#B2492F}.ds-flow b{display:block;font-family:\"Iowan Old Style\",\"Palatino Linotype\",Georgia,serif;font-size:1rem;font-weight:600;margin:.05rem 0;color:#1B211D}.ds-flow p{margin:0;color:#5D675F;font-size:.74rem}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Repository Workbench",
+    "overview": "A repository information surface and a repair bench printed on the same engineering record. Blueprint gray-green paper, a graphite rail, serif mastheads, mono machine facts, and flat ruled panels. Depth is tonal and linear; the approval gate is the one moment of emphasis.",
+    "keyCharacteristics": [
+      "Blueprint gray-green paper with a graphite inverted rail.",
+      "One pine action color, one red-pencil signal color, one aged-brass navigation mark.",
+      "Serif mastheads; sans controls; monospace for machine facts.",
+      "Flat, ruled, 2px-radius panels; no shadows.",
+      "Dense operational rows and a four-step ledger language.",
+      "Approval-first ordering on the repair surface."
+    ],
+    "rules": [
+      "The Ruled-Paper Rule: depth comes from a 1px rule or a tonal paper change, never a drop shadow.",
+      "The Red Pencil Rule: red is limited to risk, pending, rejection, and failure.",
+      "The Inverted Rail Rule: the sidebar is always Graphite Ink; the paper field never extends into it.",
+      "The Two-Voice Rule: serif for mastheads, sans for controls and body, mono only for machine facts.",
+      "The One Gate Rule: one primary action per task view; in repair, that action is approval.",
+      "The Edge Rule: page titles sit at the top edge of the work field, not inside a centered hero.",
+      "The No-Shadow Rule: if a region needs emphasis, change paper tone or add a 1px rule."
+    ],
+    "dos": [
+      "Use Pine Ink for the one primary action and page links.",
+      "Use Strong Blueprint Rule for functional panel outlines.",
+      "Put the approval gate before the diff and show the hash check first.",
+      "Keep the sidebar Graphite Ink with a text-and-left-rule active state.",
+      "Use sentence-case Chinese labels and plain outcome verbs."
+    ],
+    "donts": [
+      "Add gradients, box shadows, glows, glass, or floating cards.",
+      "Use SaaS blue/violet or generic dashboard accents.",
+      "Turn panels into rounded cards with identical padding.",
+      "Use pills for status or actions, or emoji/icon stickers in navigation.",
+      "Use all-caps tracked labels, decorative eyebrows, or arrows in action labels.",
+      "Use numbered markers outside a real sequence.",
+      "Place the primary action below a long explanation or below the fold."
+    ]
+  }
+}

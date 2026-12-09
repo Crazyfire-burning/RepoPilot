@@ -1,0 +1,27 @@
+# RepoPilot 本地数据
+workspace/
+!workspace/.gitkeep
+install_deps.log
+_acl_reports/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+
+# 环境与密钥
+.env
+.streamlit/secrets.toml
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
