@@ -184,6 +184,9 @@ The grid language is explicit:
 
 At 900px and below, the status ledger, workflow strip, and project strip collapse to two columns, and the masthead drops to 1.7rem. The sidebar collapses through Streamlit's native control; no custom drawer is introduced.
 
+### Project Exploration Layout
+The primary surface uses three columns: controls and legend (0.75), graph canvas (2.2), and node detail (1.15). At 900px the controls stack above the canvas; the graph must not become the only path to a file — search and the node detail list remain available.
+
 ### Named Rules
 **The One Gate Rule.** A task view has one primary action. In repair, that action is approval; everything else is secondary.
 
@@ -248,6 +251,12 @@ A four-step ruled strip for 导入 → 检索 → 审批 → 验证. The step nu
 
 ### Approval Gate (signature)
 The gate sits above diagnostics on the repair page: a hash-check status line, an optional comment field, then one pine primary action and two outlined secondary actions. It must be visible before the diff. Red Pencil appears only when the target hash is stale or the action is destructive.
+
+### Project Explorer
+The exploration surface is the product's primary workspace: a narrow left control column for view/focus/search, a wide center Plotly canvas, and a right node-detail panel. Architecture, call, and dataflow are separate views with separate legends; the graph never substitutes a guessed call for an unresolved one. Use Drafting Paper for the canvas, Pine Ink for resolved calls, muted rules for contains/imports, brass for parameters, and Red Pencil only for returns or failure states.
+
+### Graph Node Detail
+The right panel is a document card, not a dashboard: serif node name, mono path/line metadata, signature, docstring, source excerpt, then callers/callees. AI explanation is a secondary action and must be visibly marked as LLM or offline template.
 
 ### Page Links
 Serif at 1.05rem, Pine Ink, no arrow glyph. Hover adds a 1px Pine Ink underline. Labels are outcome verbs — 导入仓库, 发起任务, 审批 Patch — not marketing phrases.

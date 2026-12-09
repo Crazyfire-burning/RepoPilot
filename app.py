@@ -11,10 +11,10 @@ import streamlit as st
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT/'src'))
 from repo_pilot.ui_helpers import format_time,get_services,hero,inject_css,language_text,page_link,selected_project_id,sidebar_nav,status_label
-st.set_page_config(page_title='RepoPilot · 仓库理解与协同修复',page_icon='◫',layout='wide')
+st.set_page_config(page_title='RepoPilot · 代码关系探索与协同修复',page_icon='◫',layout='wide')
 inject_css()
 sidebar_nav('home')
-hero('RepoPilot','导入仓库，基于代码证据完成项目理解；修复先生成 Patch，审批通过后才应用。')
+hero('RepoPilot','导入仓库，先探索架构、调用与数据流；需要时再由两个 Agent 诊断、审查和验证修复。')
 services=get_services()
 settings=services['settings']
 projects=services[_C].list_projects()
@@ -33,11 +33,18 @@ st.markdown(f'''
 left,right=st.columns([1.05,1],gap='large')
 with left:
 	with st.container(border=_A,key='rp-panel-start'):
-		st.markdown('### 启动')
+		st.markdown('### 从代码关系开始')
+		if projects:
+			if st.button('探索项目结构',type='primary',use_container_width=_A):st.switch_page('pages/5_Project_Explorer.py')
+			st.caption('查看架构、函数调用和数据流；不需要先写 Prompt。')
+		else:
+			if st.button('导入第一个项目',type='primary',use_container_width=_A):st.switch_page('pages/1_Projects.py')
+			st.caption('本机目录或浏览器上传，复制为只读 source/ 与 working/。')
 		if pending:
-			if st.button(f"审批待处理 Patch · {len(pending)}",type='primary',use_container_width=_A):st.switch_page('pages/3_Approval.py')
-			st.caption('先处理待审批 Patch；批准前不会修改 working/。');st.markdown(_D,unsafe_allow_html=_A)
-		page_link('pages/1_Projects.py',label='导入仓库');st.caption('本机目录或浏览器上传，复制为只读 source/ 与 working/。');st.markdown(_D,unsafe_allow_html=_A);page_link('pages/2_Workbench.py',label='发起任务');st.caption('项目理解或 Bug 修复；所有结论附带文件与行号证据。')
+			if st.button(f"审批待处理 Patch · {len(pending)}",use_container_width=_A):st.switch_page('pages/3_Approval.py')
+			st.caption('修复是辅助闭环；批准前不会修改 working/。')
+		st.markdown(_D,unsafe_allow_html=_A)
+		page_link('pages/1_Projects.py',label='管理项目');st.caption('导入、切换、重建索引与查看测试命令。');st.markdown(_D,unsafe_allow_html=_A);page_link('pages/2_Workbench.py',label='AI 工作台（辅助）');st.caption('只处理 Bug 诊断与修复；项目理解请用「探索」。所有结论附带文件与行号证据。')
 with right:
 	with st.container(border=_A,key='rp-panel-runs'):
 		st.markdown('### 最近运行')
@@ -73,5 +80,5 @@ if projects:
 			st.markdown('**测试命令**')
 			for command in commands[:3]:st.caption(command.get('label',command.get('command_id','')))
 			if not commands:st.caption('未登记')
-st.markdown('\n    <div class="flow">\n        <div><span>01</span><b>导入</b><p>source / working</p></div>\n        <div><span>02</span><b>检索</b><p>文件 / 符号 / 依赖</p></div>\n        <div><span>03</span><b>审批</b><p>Patch / 风险 / hash</p></div>\n        <div><span>04</span><b>验证</b><p>测试 / Diff / 报告</p></div>\n    </div>\n    ',unsafe_allow_html=_A)
-with st.expander('系统与边界',expanded=False):st.markdown(f"支持 Python、Java、JavaScript / TypeScript、C/C++ 的语法级索引。\n\nsource/ 只读；Patch 应用前校验文件 hash；测试只执行项目登记命令，参数数组启动并受超时约束。\n\n数据目录：`{settings.workspace_root}`")
+st.markdown('\n    <div class="flow">\n        <div><span>01</span><b>导入</b><p>source / working</p></div>\n        <div><span>02</span><b>架构</b><p>目录 / 文件 / import</p></div>\n        <div><span>03</span><b>调用与数据流</b><p>函数 / 参数 / 返回</p></div>\n        <div><span>04</span><b>修复</b><p>Patch / 审查 / 测试</p></div>\n    </div>\n    ',unsafe_allow_html=_A)
+with st.expander('系统与边界',expanded=False):st.markdown(f"支持 Python、Java、JavaScript / TypeScript、C/C++ 的语法级索引。项目探索直接读取索引；修复为辅助闭环，source/ 只读，Patch 应用前校验文件 hash，测试只执行登记命令。\n\n数据目录：`{settings.workspace_root}`")

@@ -1,9 +1,64 @@
-'LangGraph 工作流装配。'
+"""LangGraph 工作流装配。"""
+
 from __future__ import annotations
+
 from typing import Any
-from langgraph.graph import END,START,StateGraph
+
+from langgraph.graph import END, START, StateGraph
+
 from repo_pilot.config import Settings
 from repo_pilot.graph.nodes import WorkflowNodes
-from repo_pilot.graph.routing import after_apply,after_approval,after_manifest,after_repair,after_test
+from repo_pilot.graph.routing import after_apply, after_approval, after_manifest, after_repair, after_review, after_test
 from repo_pilot.graph.state import RepoPilotState
-def build_workflow(checkpointer:Any=None,settings:Settings|None=None):I='code_agent_bug';H='code_agent_understand';G='load_project_manifest';F='classify_request';E='test_agent';D='apply_patch';C='approval_gate';B='repair_agent';A='final_report';nodes=WorkflowNodes(settings);builder=StateGraph(RepoPilotState);builder.add_node(F,nodes.classify_request);builder.add_node(G,nodes.load_project_manifest);builder.add_node(H,nodes.code_agent_understand);builder.add_node(I,nodes.code_agent_bug);builder.add_node(B,nodes.repair_agent);builder.add_node(C,nodes.approval_gate);builder.add_node(D,nodes.apply_patch);builder.add_node(E,nodes.test_agent);builder.add_node(A,nodes.final_report);builder.add_edge(START,F);builder.add_edge(F,G);builder.add_conditional_edges(G,after_manifest,{'understand':H,'bug_fix':I,A:A});builder.add_edge(H,A);builder.add_edge(I,B);builder.add_conditional_edges(B,after_repair,{C:C,A:A});builder.add_conditional_edges(C,after_approval,{D:D,B:B,A:A});builder.add_conditional_edges(D,after_apply,{E:E,A:A});builder.add_conditional_edges(E,after_test,{B:B,A:A});builder.add_edge(A,END);return builder.compile(checkpointer=checkpointer)
+
+
+def build_workflow(checkpointer: Any = None, settings: Settings | None = None):
+    nodes = WorkflowNodes(settings)
+    builder = StateGraph(RepoPilotState)
+    builder.add_node("classify_request", nodes.classify_request)
+    builder.add_node("load_project_manifest", nodes.load_project_manifest)
+    builder.add_node("code_agent_understand", nodes.code_agent_understand)
+    builder.add_node("code_agent_bug", nodes.code_agent_bug)
+    builder.add_node("repair_agent", nodes.repair_agent)
+    builder.add_node("review_patch", nodes.review_patch)
+    builder.add_node("approval_gate", nodes.approval_gate)
+    builder.add_node("apply_patch", nodes.apply_patch)
+    builder.add_node("test_agent", nodes.test_agent)
+    builder.add_node("final_report", nodes.final_report)
+
+    builder.add_edge(START, "classify_request")
+    builder.add_edge("classify_request", "load_project_manifest")
+    builder.add_conditional_edges(
+        "load_project_manifest",
+        after_manifest,
+        {"code_agent_understand": "code_agent_understand", "code_agent_bug": "code_agent_bug", "final_report": "final_report"},
+    )
+    builder.add_edge("code_agent_understand", "final_report")
+    builder.add_edge("code_agent_bug", "repair_agent")
+    builder.add_conditional_edges(
+        "repair_agent",
+        after_repair,
+        {"review_patch": "review_patch", "final_report": "final_report"},
+    )
+    builder.add_conditional_edges(
+        "review_patch",
+        after_review,
+        {"approval_gate": "approval_gate", "repair_agent": "repair_agent", "final_report": "final_report"},
+    )
+    builder.add_conditional_edges(
+        "approval_gate",
+        after_approval,
+        {"apply_patch": "apply_patch", "repair_agent": "repair_agent", "final_report": "final_report"},
+    )
+    builder.add_conditional_edges(
+        "apply_patch",
+        after_apply,
+        {"test_agent": "test_agent", "final_report": "final_report"},
+    )
+    builder.add_conditional_edges(
+        "test_agent",
+        after_test,
+        {"repair_agent": "repair_agent", "final_report": "final_report"},
+    )
+    builder.add_edge("final_report", END)
+    return builder.compile(checkpointer=checkpointer)

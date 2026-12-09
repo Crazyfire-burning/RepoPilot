@@ -31,6 +31,7 @@ from repo_pilot.language.registry import get_adapter,is_supported
 from repo_pilot.schemas.project import DiagnosticRecord,EntryPoint,FileRecord,ImportRecord,IndexManifest,ProjectMetadata,ProjectSummary,RelationRecord,SymbolRecord
 from repo_pilot.schemas.repair import ValidationCommand
 from repo_pilot.utils.logging import get_logger
+from repo_pilot.utils.hashing import new_id
 from repo_pilot.workspace.metadata import read_project_metadata,update_project_metadata
 logger=get_logger('indexing')
 _JS_EXTENSIONS='.ts','.tsx','.js','.jsx','.mjs','.cjs'
@@ -61,7 +62,10 @@ def build_index(project_id:str,settings:Settings|_A=_A,*,root:Path|_A=_A,update_
 		except OSError as exc:diagnostics.append(DiagnosticRecord(path=record.path,severity='error',message=f"读取失败：{exc}",source='indexer'));continue
 		adapter=get_adapter(record.language)
 		if adapter is _A:continue
-		parsed=adapter.parse(record.path,raw);extraction=adapter.extract(parsed)
+		try:
+			parsed=adapter.parse(record.path,raw);extraction=adapter.extract(parsed)
+		except Exception as exc:
+			diagnostics.append(DiagnosticRecord(path=record.path,severity='error',message=f"解析失败：{type(exc).__name__}: {exc}",source='parser'));continue
 		for symbol in extraction.symbols:symbol.language=record.language
 		symbols.extend(extraction.symbols);imports.extend(extraction.imports);diagnostics.extend(extraction.diagnostics);text=raw.decode(_F,errors='replace');entrypoints.extend(detect_file_entrypoints(record.path,record.language,text,extraction.symbols))
 	entrypoints.extend(detect_config_entrypoints(working,file_paths));entrypoints=_dedupe_entrypoints(entrypoints);_resolve_imports(imports,file_paths);relations=[RelationRecord(from_path=record.source_file,to_path=record.resolved_path,kind='includes'if record.kind==_J else'imports',name=record.module,line=record.line,resolution=_H)for record in imports if record.resolved_path];diagnostics=_dedupe_diagnostics(diagnostics)
@@ -73,7 +77,7 @@ def build_index(project_id:str,settings:Settings|_A=_A,*,root:Path|_A=_A,update_
 	for record in scan.files:
 		if record.is_binary:continue
 		language_counts[record.language]+=1
-	indexed_at=datetime.now(timezone.utc).isoformat(timespec='seconds');manifest=IndexManifest(project_id=project_id,indexed_at=indexed_at,file_count=len(scan.files),indexed_file_count=sum(1 for record in scan.files if record.indexed),symbol_count=len(symbols),import_count=len(imports),relation_count=len(relations),diagnostic_count=len(diagnostics),languages=dict(language_counts),entrypoints=entrypoints,test_commands=commands,warnings=warnings);_write_jsonl(index_dir/_K,scan.files);_write_jsonl(index_dir/_L,symbols);_write_jsonl(index_dir/_M,imports);_write_jsonl(index_dir/_N,relations);_write_jsonl(index_dir/_O,diagnostics);_write_json(index_dir/_P,manifest.model_dump(mode='json'));bundle=IndexBundle(project_id=project_id,manifest=manifest,files=scan.files,symbols=symbols,imports=imports,relations=relations,diagnostics=diagnostics);_INDEX_CACHE[project_id]=indexed_at,bundle
+	indexed_at=datetime.now(timezone.utc).isoformat(timespec='seconds');manifest=IndexManifest(project_id=project_id,indexed_at=indexed_at,cache_token=new_id('idx-',8),file_count=len(scan.files),indexed_file_count=sum(1 for record in scan.files if record.indexed),symbol_count=len(symbols),import_count=len(imports),relation_count=len(relations),diagnostic_count=len(diagnostics),languages=dict(language_counts),entrypoints=entrypoints,test_commands=commands,warnings=warnings);_write_jsonl(index_dir/_K,scan.files);_write_jsonl(index_dir/_L,symbols);_write_jsonl(index_dir/_M,imports);_write_jsonl(index_dir/_N,relations);_write_jsonl(index_dir/_O,diagnostics);_write_json(index_dir/_P,manifest.model_dump(mode='json'));bundle=IndexBundle(project_id=project_id,manifest=manifest,files=scan.files,symbols=symbols,imports=imports,relations=relations,diagnostics=diagnostics);_INDEX_CACHE[project_id]=indexed_at,bundle
 	if update_metadata:
 		try:update_project_metadata(project_root,index_status='ready',indexed_at=indexed_at,language_stats=dict(language_counts),validation_commands=commands,file_count=len(scan.files),warnings=sorted(set([*(metadata.warnings if metadata else[]),*warnings]))[:50])
 		except FileNotFoundError:logger.warning('项目元数据缺失，跳过索引状态回写：%s',project_id)

@@ -29,13 +29,15 @@ from repo_pilot.language.registry import display_name
 from repo_pilot.services.approval_service import ApprovalService
 from repo_pilot.services.project_service import ProjectService
 from repo_pilot.services.report_service import ReportService
+from repo_pilot.services.graph_service import GraphService
+from repo_pilot.services.graph_explain_service import GraphExplainService
 from repo_pilot.services.task_service import TaskService
 from repo_pilot.workspace.manager import WorkspaceManager
 SERIF='"Iowan Old Style", "Palatino Linotype", "Book Antiqua", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif'
 BODY='"Segoe UI Variable", "Segoe UI", system-ui, sans-serif'
 MONO='"Cascadia Mono", "Cascadia Code", Consolas, monospace'
 @st.cache_resource(show_spinner=_E)
-def _build_services(workspace_root:str)->dict[str,Any]:settings=get_settings();manager=WorkspaceManager(settings);return{'settings':settings,_H:manager,_D:ProjectService(settings,manager),'task':TaskService(settings,manager),_I:ApprovalService(settings,manager),'report':ReportService(settings,manager)}
+def _build_services(workspace_root:str)->dict[str,Any]:settings=get_settings();manager=WorkspaceManager(settings);return{'settings':settings,_H:manager,_D:ProjectService(settings,manager),'task':TaskService(settings,manager),_I:ApprovalService(settings,manager),'report':ReportService(settings,manager),'graph':GraphService(settings,manager),'graph_explain':GraphExplainService(settings)}
 def get_services()->dict[str,Any]:return _build_services(str(get_settings().workspace_root))
 def inject_css()->_A:st.markdown(f'''
         <style>
@@ -184,7 +186,7 @@ def inject_css()->_A:st.markdown(f'''
 def sidebar_nav(active:str='home')->_A:
 	settings=get_settings();services=get_services();pending=services['task'].list_pending_approvals()
 	with st.sidebar:
-		st.markdown('<div class="brand">RepoPilot</div><div class="brand-sub">代码仓库理解 / 协同修复</div>',unsafe_allow_html=_B);page_link('app.py',label='总览');page_link('pages/1_Projects.py',label='项目');page_link('pages/2_Workbench.py',label='工作台');page_link('pages/3_Approval.py',label='审批');page_link('pages/4_Reports.py',label='报告')
+		st.markdown('<div class="brand">RepoPilot</div><div class="brand-sub">代码关系探索 / 辅助修复</div>',unsafe_allow_html=_B);page_link('app.py',label='总览');page_link('pages/1_Projects.py',label='项目');page_link('pages/5_Project_Explorer.py',label='探索');page_link('pages/2_Workbench.py',label='AI 工作台');page_link('pages/3_Approval.py',label='审批');page_link('pages/4_Reports.py',label='报告')
 		if pending:st.markdown(f'<div class="side-pending">待审批 <b>{len(pending)}</b></div>',unsafe_allow_html=_B)
 		st.markdown('<div class="side-rule"></div>',unsafe_allow_html=_B);mode='LLM'if settings.llm_enabled else'离线确定性';root=str(settings.workspace_root);short='workspace/';st.markdown(f'<div class="side-note">运行模式<br><b>{mode}</b></div><div class="side-note" style="margin-top:.55rem" title="{root}">数据目录<br>{short}</div>',unsafe_allow_html=_B)
 	st.markdown(f'<div class="page-{active}" aria-hidden="true"></div>',unsafe_allow_html=_B)

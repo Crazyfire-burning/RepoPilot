@@ -45,6 +45,7 @@ from repo_pilot.schemas.issue import CodeIssue,Evidence
 from repo_pilot.schemas.repair import PatchApplication,RepairPlan
 from repo_pilot.services.approval_service import ApprovalError,ApprovalService
 from repo_pilot.services.report_service import ReportService
+from repo_pilot.services.runtime_diagnostic import RuntimeDiagnosticService
 from repo_pilot.tools.registry import ToolContext
 from repo_pilot.utils.logging import EventLogger,get_logger,jsonable
 from repo_pilot.workspace.manager import WorkspaceManager
@@ -76,7 +77,11 @@ class WorkflowNodes:
 	def classify_request(self,state:RepoPilotState)->dict[str,Any]:
 		A='auto';request=state.get(_J,'');preferred=state.get(_O)or A
 		if preferred not in{_P,_S}:preferred=A
-		task_type=self.supervisor.classify(request,preferred);plan=self.supervisor.build_plan(task_type,request);self._event(state,'supervisor_classify',f"任务类型：{task_type}",plan=plan);self.report_service.update_task(state[_C],state[_D],task_type=task_type,plan=plan,status=_K);notes=self._merged_notes(state,[f"Supervisor 将任务分类为 {"Bug 修复"if task_type==_S else"项目理解"}。",'运行模式：'+('LLM'if self.settings.llm_enabled else'离线确定性')+'。']);return{_O:task_type,'plan':plan,_T:self.settings.effective_mode,_X:self.settings.max_repair_rounds,'max_revisions':5,_E:notes,_H:int(state.get(_H)or 0),_Q:int(state.get(_Q)or 0),_L:list(state.get(_L)or[]),_M:list(state.get(_M)or[])}
+		task_type=self.supervisor.classify(request,preferred);plan=self.supervisor.build_plan(task_type,request);runtime={}
+		if task_type==_S:
+			try:runtime=RuntimeDiagnosticService(self.settings,self.manager).diagnose(state[_C],user_log=request)
+			except Exception as exc:self._event(state,'runtime_diagnostic_failed',str(exc))
+		self._event(state,'supervisor_classify',f"任务类型：{task_type}",plan=plan);self.report_service.update_task(state[_C],state[_D],task_type=task_type,plan=plan,status=_K);notes=self._merged_notes(state,[f"Supervisor 将任务分类为 {"Bug 修复"if task_type==_S else"项目理解"}。",'运行模式：'+('LLM'if self.settings.llm_enabled else'离线确定性')+'。']);return{_O:task_type,'plan':plan,_T:self.settings.effective_mode,_X:self.settings.max_repair_rounds,'max_revisions':5,'max_review_rounds':2,'runtime_diagnostics':runtime,'review_count':int(state.get('review_count')or 0),'review_result':state.get('review_result'),'review_feedback':state.get('review_feedback'),_E:notes,_H:int(state.get(_H)or 0),_Q:int(state.get(_Q)or 0),_L:list(state.get(_L)or[]),_M:list(state.get(_M)or[])}
 	def load_project_manifest(self,state:RepoPilotState)->dict[str,Any]:
 		project_id=state[_C]
 		try:
@@ -99,12 +104,20 @@ class WorkflowNodes:
 		try:
 			context=self._context(state);issue_data=state.get('issue')
 			if not issue_data:return{_A:'缺少 CodeIssue，无法进入修复阶段。'}
-			issue=CodeIssue.model_validate(issue_data);evidence=[Evidence.model_validate(item)for item in state.get(_R)or[]];output=self._repair_agent.run(context,issue,evidence,previous_failure=state.get(_U),attempted_rules=state.get(_L)or[]);notes=self._merged_notes(state,output.notes)
+			issue=CodeIssue.model_validate(issue_data);evidence=[Evidence.model_validate(item)for item in state.get(_R)or[]];output=self._repair_agent.run(context,issue,evidence,previous_failure=state.get(_U)or state.get('review_feedback'),attempted_rules=state.get(_L)or[]);notes=self._merged_notes(state,output.notes)
 			if output.plan is _B:self._event(state,'repair_failed',output.error or'未能生成修复方案');return{_A:output.error or'RepairAgent 未能生成修复方案。',_E:notes}
 			plan=output.plan;self.report_service.update_task(state[_C],state[_D],status=_K,patch_id=plan.plan_id,patch_path=A,repair_round=int(state.get(_H)or 0));self._event(state,'repair_plan_ready',f"修复方案已生成：{plan.plan_id}",version=plan.version,rule=plan.rule_id,files=[change.path for change in plan.changes]);attempted=list(state.get(_L)or[])
 			if plan.rule_id and plan.rule_id not in attempted:attempted.append(plan.rule_id)
 			return{_V:plan.model_dump(mode=_F),_c:plan.plan_id,'patch_path':A,_d:plan.patch_hash,_L:attempted,_E:notes,_A:_B,_U:_B}
 		except Exception as exc:logger.exception('RepairAgent 失败');return{_A:f"RepairAgent 失败：{type(exc).__name__}: {exc}"}
+	def review_patch(self,state:RepoPilotState)->dict[str,Any]:
+		plan_data=state.get(_V)
+		if not plan_data:return{_A:'缺少 Patch 计划，无法审查。'}
+		try:
+			plan=RepairPlan.model_validate(plan_data);issue=CodeIssue.model_validate(state['issue'])if state.get('issue')else _B;evidence=[Evidence.model_validate(item)for item in state.get(_R)or[]];context=self._context(state);result=self._test_agent.review_patch(context,plan,issue,evidence,user_request=state.get(_J,''));count=int(state.get('review_count')or 0)+1;self.report_service.save_json(state[_C],state[_D],'review_result.json',result.model_dump(mode=_F));self._event(state,'review_done',f"TestAgent 预审查：{result.decision}",patch_id=plan.plan_id,mode=result.mode,semantic=result.semantic_review)
+			feedback={'stage':'review','patch_id':plan.plan_id,'decision':result.decision,'summary':result.summary,'findings':result.findings,'required_changes':result.required_changes}if result.decision!='approved'else _B
+			return{'review_result':result.model_dump(mode=_F),'review_count':count,'review_feedback':feedback,_E:self._merged_notes(state,[f"TestAgent 预审查：{result.summary}"]),_A:_B}
+		except Exception as exc:logger.exception('TestAgent 预审查失败');return{_A:f"TestAgent 预审查失败：{type(exc).__name__}: {exc}"}
 	def approval_gate(self,state:RepoPilotState)->dict[str,Any]:
 		A='approval_required';plan_data=state.get(_V)
 		if not plan_data:return{_A:'缺少 Patch 计划，无法审批。'}
@@ -138,6 +151,8 @@ class WorkflowNodes:
 		B='rejected';A='final_report';reports=state.get(_M)or[];validation_status=reports[-1].get('status')if reports else _B;task_type=state.get(_O,_P);error=state.get(_A);approval_status=state.get(_I)
 		if task_type==_P:outcome=_G if error else'understood';summary=f"项目理解完成：{state.get(_Y,"")}，证据 {len(state.get(_R)or[])} 条。"if not error else f"项目理解失败：{error}"
 		elif error and not state.get(_N):outcome=_G;summary=f"运行结束但未完成修复：{error}"
+		elif (state.get('review_result')or{}).get('decision')=='rejected':outcome='review_rejected';summary='TestAgent 审查拒绝了 Patch，未进入用户审批，工作副本未修改。'
+		elif (state.get('review_result')or{}).get('decision')=='needs_revision'and not state.get(_N):outcome='review_failed';summary='TestAgent 审查要求修改，已达到审查轮次上限，未进入应用。'
 		elif approval_status==B:outcome=B;summary='用户拒绝了 Patch：工作副本未被修改，source/ 保持原始状态。'
 		elif approval_status=='stale':outcome=_G;summary=f"Patch 已过期，未应用：{error or"目标文件 hash 发生变化"}"
 		elif validation_status=='passed':outcome='verified';summary='Bug 修复已通过测试验证：Patch 已应用，工作副本与 source/ 隔离检查通过。'

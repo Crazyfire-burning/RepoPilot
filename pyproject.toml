@@ -5,12 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "repopilot"
 version = "0.1.0"
-description = "RepoPilot - 多语言代码仓库理解与 Bug 协同修复 Agent（第一版 MVP）"
+description = "RepoPilot - 以可交互代码关系模型为核心的仓库探索与辅助修复工作台"
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "RepoPilot" }]
 dependencies = [
     "streamlit>=1.49",
+    "plotly>=5.20",
     "langgraph>=1.0",
     "langgraph-checkpoint-sqlite>=2.0",
     "langchain-core>=1.0",

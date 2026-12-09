@@ -2,6 +2,7 @@
 # 说明：项目复用系统 Python 站点包中的 streamlit/pydantic/pytest，
 # 本文件记录 RepoPilot 自身额外需要的依赖。
 streamlit>=1.49
+plotly>=5.20
 langgraph>=1.0
 langgraph-checkpoint-sqlite>=2.0
 langchain-core>=1.0

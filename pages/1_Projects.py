@@ -77,7 +77,7 @@ if projects:
 		if st.button('删除项目',type=_G,disabled=not confirm,key='confirm_delete'):
 			try:project_service.delete_project(project_id);st.session_state.pop(_E,_B);flash('项目已删除。');st.rerun()
 			except Exception as exc:error_block(exc,'删除失败')
-	with action_cols[3]:st.caption('下一步');page_link('pages/2_Workbench.py',label='发起任务')
+	with action_cols[3]:st.caption('下一步');page_link('pages/5_Project_Explorer.py',label='开始探索')
 	tab_overview,tab_files,tab_tests=st.tabs(['概览','文件与代码','测试命令'])
 	with tab_overview:
 		left,right=st.columns([1.3,1],gap='large')
@@ -146,7 +146,7 @@ with st.expander('导入新项目',expanded=not projects):
 			else:
 				try:
 					with st.spinner('正在复制项目、生成 working/ 并建立索引...'):metadata=project_service.import_local_directory(path.strip(),name.strip()or _B)
-					st.session_state[_E]=metadata[_D];flash(f"项目「{metadata[_C]}」导入完成。下一步：到工作台发起任务。");st.rerun()
+					st.session_state[_E]=metadata[_D];flash(f"项目「{metadata[_C]}」导入完成。下一步：到项目探索查看架构、调用和数据流。");st.rerun()
 				except Exception as exc:error_block(exc,'导入失败')
 	with tab_upload:
 		uploaded=st.file_uploader('选择整个项目文件夹（保留相对路径）',accept_multiple_files='directory',key='directory_upload');upload_name=st.text_input(_P,key='upload_name')
@@ -154,7 +154,7 @@ with st.expander('导入新项目',expanded=not projects):
 		if st.button('上传并导入',type=_G,disabled=not uploaded):
 			try:
 				with st.spinner('正在校验路径、写入 source/ 并建立索引...'):metadata=project_service.import_uploaded_directory(uploaded,upload_name.strip()or _B)
-				st.session_state[_E]=metadata[_D];flash(f"项目「{metadata[_C]}」导入完成。下一步：到工作台发起任务。");st.rerun()
+				st.session_state[_E]=metadata[_D];flash(f"项目「{metadata[_C]}」导入完成。下一步：到项目探索查看架构、调用和数据流。");st.rerun()
 			except Exception as exc:error_block(exc,'上传导入失败')
 	with tab_demo:
 		demo_root=ROOT/'demo_projects';demos=sorted([item for item in demo_root.iterdir()if item.is_dir()])if demo_root.exists()else[]
@@ -166,6 +166,6 @@ with st.expander('导入新项目',expanded=not projects):
 				if columns[1].button('导入',key=f"demo-{label}"):
 					try:
 						with st.spinner(f"正在导入 {label}..."):metadata=project_service.import_local_directory(str(demo),label)
-						st.session_state[_E]=metadata[_D];flash(f"演示项目「{label}」导入完成。下一步：到工作台发起任务。");st.rerun()
+						st.session_state[_E]=metadata[_D];flash(f"演示项目「{label}」导入完成。下一步：到项目探索查看架构、调用和数据流。");st.rerun()
 					except Exception as exc:error_block(exc,'导入失败')
 if not projects:st.caption('还没有项目。使用上方「导入新项目」开始。')

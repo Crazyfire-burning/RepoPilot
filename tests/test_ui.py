@@ -16,7 +16,7 @@ def _app_test(relative_path: str):
 
 
 def test_home_and_empty_pages(isolated_workspace):
-    for path in ["app.py", "pages/1_Projects.py", "pages/2_Workbench.py", "pages/3_Approval.py", "pages/4_Reports.py"]:
+    for path in ["app.py", "pages/1_Projects.py", "pages/2_Workbench.py", "pages/3_Approval.py", "pages/4_Reports.py", "pages/5_Project_Explorer.py"]:
         app = _app_test(path)
         app.run()
         assert not app.exception, f"{path} 运行异常：{app.exception}"
@@ -33,6 +33,10 @@ def test_pages_after_import(services, import_fixture):
     workbench = _app_test("pages/2_Workbench.py")
     workbench.run()
     assert not workbench.exception
+
+    explorer = _app_test("pages/5_Project_Explorer.py")
+    explorer.run()
+    assert not explorer.exception
 
 
 def test_approval_page_with_pending(services, import_demo):

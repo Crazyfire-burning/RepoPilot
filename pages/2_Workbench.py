@@ -27,11 +27,12 @@ import streamlit as st
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
 from repo_pilot.ui_helpers import error_block,format_time,get_services,hero,inject_css,page_link,project_selector,render_evidence,render_flash,render_tool_trace,render_validation_strip,sidebar_nav,status_label
-st.set_page_config(page_title='Agent 工作台 / RepoPilot',page_icon='◫',layout='wide')
+from repo_pilot.services.runtime_diagnostic import RuntimeDiagnosticService
+st.set_page_config(page_title='AI 工作台 / RepoPilot',page_icon='◫',layout='wide')
 inject_css()
 sidebar_nav('workbench')
 render_flash()
-hero('Agent 工作台','输入任务，由 Supervisor 编排 CodeAgent / RepairAgent / TestAgent；结论需附代码证据。')
+hero('AI 工作台（辅助）','需要诊断或修复时再进入；项目探索不需要写 Prompt。RepairAgent 生成 Patch，TestAgent 审查并验证。')
 services=get_services()
 task_service=services[_J]
 settings=services['settings']
@@ -39,9 +40,17 @@ project_id=project_selector(key='workbench_project',sidebar=_C)
 if not project_id:st.stop()
 project=services[_K].get_project(project_id)
 summary=services[_K].get_summary(project_id)
+runtime_check=RuntimeDiagnosticService(settings,services['manager']).diagnose(project_id)
 commands=services[_K].get_validation_commands(project_id)
 test_names=[command.get('label',command.get('command_id',''))for command in commands if command.get('enabled',_A)]
 test_text='、'.join(test_names[:3])if test_names else'未登记测试命令'
+with st.expander('运行环境预检查',expanded=_C):
+	st.caption('确定性检查，不安装依赖、不执行未知脚本；修复前先排除环境问题。')
+	_env_cols=st.columns(3)
+	for index,item in enumerate(runtime_check.get('checks')or[]):
+		with _env_cols[index%3]:st.caption(f"**{item.get('name')}** · {item.get('status')}\n{item.get('detail')}")
+	if runtime_check.get('warnings'):
+		for warning in runtime_check['warnings'][:4]:st.warning(warning)
 EXAMPLES={_D:['这个项目由哪些模块构成？各自负责什么？','程序入口在哪里？启动后会经过哪些模块？','项目的主要类和函数有哪些？请给出路径与行号。'],_E:['库存结算时出现 IndexError：calculate_total 计算总价值时多遍历了一次，请定位原因并修复。','购物车多次调用 add_item 后商品重复出现，疑似默认参数问题，请定位并修复。','登录输入正确密码仍然失败，请定位原因并给出修复方案。'],_L:['解释这个项目的目录结构和显式依赖关系。','结算报错 IndexError，请定位并修复。']}
 def apply_example()->_G:
 	A='_last_example';value=st.session_state.get(_P);previous=st.session_state.get(A);current=st.session_state.get(_B,'')
@@ -52,7 +61,7 @@ def apply_example()->_G:
 	st.session_state[A]=value
 with st.container(border=_A,key='rp-panel-workbench'):
 	st.markdown('### 新建任务');left,right=st.columns([1.45,1],gap='large')
-	with left:task_label=st.radio('任务类型',[_L,_D,_E],horizontal=_A,help='Supervisor 默认自动判断；也可以显式指定，避免误走修复流程。');task_type={_L:'auto',_D:'understand',_E:_M}[task_label];st.selectbox('示例任务（可选）',['自定义']+EXAMPLES[task_label],key=_P,on_change=apply_example);request=st.text_area('任务描述',key=_B,height=120,placeholder='例如：这个项目的核心模块有哪些？入口在哪里？\n或：结算时报 IndexError，请定位原因并生成修复方案。')
+	with left:task_label=st.radio('任务类型',[_E],horizontal=_A,help='项目探索由「项目探索」页直接完成；这里只处理 Bug 诊断与修复。');task_type=_M;st.selectbox('示例任务（可选）',['自定义']+EXAMPLES[task_label],key=_P,on_change=apply_example);request=st.text_area('任务描述',key=_B,height=120,placeholder='例如：结算时报 IndexError，请定位原因并生成修复方案。')
 	with right:
 		st.markdown('#### 运行选项');use_mcp=st.toggle('通过 MCP Server 提供代码工具',value=_C,help='开启后，CodeAgent 的代码检索工具来自 Repo MCP Server。');mode_text='LLM 增强'if settings.llm_enabled else'离线确定性（无需 API Key）';st.caption(f"分析模式：**{mode_text}**");st.caption(f"预计 10–40 秒。批准后将执行：**{test_text}**")
 		with st.expander('运行说明',expanded=_C):st.markdown('MCP Server 以本地 stdio 子进程运行，只暴露只读工具。\n\nBug 修复会先生成 Patch，暂停等待人工审批；批准后才修改 `working/`。')

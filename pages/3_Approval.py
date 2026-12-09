@@ -68,6 +68,20 @@ approval=detail.get(_J)or{}
 plan=detail.get('plan')or{}
 issues=detail.get('issues')or[]
 issue=issues[0]if issues else _I
+review=detail.get('review_result')or{}
+if review:
+	with st.container(border=_A,key='rp-panel-review'):
+		st.markdown('#### TestAgent 预审查')
+		decision=review.get('decision','—');semantic=bool(review.get('semantic_review'))
+		st.caption(f"结论：**{decision}** ｜ 模式：{'语义审查'if semantic else'仅规则审查（未调用 LLM）'}")
+		if review.get('summary'):st.markdown(review['summary'])
+		for finding in(review.get('findings')or[])[:6]:st.caption(f"- {finding}")
+		if review.get('required_changes'):
+			st.markdown('**要求修改**')
+			for item in review['required_changes'][:6]:st.caption(f"- {item}")
+		if not semantic:st.warning('该 Patch 只经过规则审查，语义交叉审查不可用；人工审批仍是最终控制点。')
+else:
+	st.caption('该运行没有 TestAgent 预审查记录（可能由旧版本工作流生成）。')
 st.markdown(_M)
 st.caption(f"项目：{project_names.get(project_id,project_id)} ｜ 运行 `{run_id}` ｜ {format_time(task.get(_S))}")
 meta=st.columns(2)
