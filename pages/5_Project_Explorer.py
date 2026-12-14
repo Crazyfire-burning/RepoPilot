@@ -267,7 +267,7 @@ if st.session_state.get(detail_open_key, True):
             st.caption("选择图中的一个节点查看详情，或在调用视图中查看执行流程说明。")
 
 if not st.session_state.get(detail_open_key, True):
-    if st.button("◀ 详情", key="detail_toggle"):
+    if st.button("◀", key="detail_toggle", help="展开详情"):
         st.session_state[detail_open_key] = True
         st.rerun()
 

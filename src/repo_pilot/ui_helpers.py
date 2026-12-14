@@ -113,6 +113,11 @@ def inject_css()->_A:st.markdown(f'''
         body:has(.sidebar-collapsed) [class*="st-key-sidebar_expand"] button {{ background: var(--panel) !important; color: var(--ink) !important; border: 1px solid var(--rule-strong) !important; border-radius: 2px !important; padding: .22rem .55rem !important; font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif !important; font-size: .78rem !important; box-shadow: none !important; }}
         body:has(.sidebar-collapsed) .block-container {{ padding-left: 2.4rem !important; }}
         [data-testid="stSidebar"] a {{ color: var(--sidebar-text) !important; text-decoration: none; display: block; padding: .2rem .55rem; border-left: 2px solid transparent; font-family: {BODY} !important; font-size: .84rem !important; }}
+        [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] {{ justify-content: center; padding: .35rem .55rem !important; }}
+        [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] > span:last-child {{ display: none !important; }}
+        [data-testid="stSidebar"] a span[data-testid="stIconMaterial"] {{ font-family: "Material Symbols Rounded", "Material Icons", sans-serif !important; font-size: 1.28rem !important; line-height: 1 !important; color: inherit !important; font-weight: 400 !important; }}
+        [data-testid="stSidebar"] [class*="st-key-sidebar_collapse"] {{ display: flex; justify-content: flex-end; }}
+        [data-testid="stSidebar"] [class*="st-key-sidebar_collapse"] button {{ background: transparent !important; color: var(--sidebar-text) !important; border: 0 !important; min-height: 1.5rem !important; padding: .05rem .25rem !important; font-size: .8rem !important; }}
         [data-testid="stSidebar"] a span {{ font-family: {BODY} !important; font-size: .84rem !important; }}
         [data-testid="stSidebar"] a:hover {{ color: #FFFFFF !important; background: transparent !important; border-left-color: #788A79; }}
         body:has(.page-home) [data-testid="stSidebar"] a[href=""],
@@ -217,14 +222,20 @@ def sidebar_nav(active:str='home')->_A:
 	else:
 		with st.sidebar:
 			st.markdown('<div class="brand">RepoPilot</div><div class="brand-sub">代码关系探索 / 辅助修复</div>',unsafe_allow_html=_B)
-			if st.button('◀ 收起',key='sidebar_collapse',use_container_width=_B):st.session_state['sidebar_collapsed']=True;st.rerun()
-			page_link('app.py',label='总览');page_link('pages/1_Projects.py',label='项目');page_link('pages/5_Project_Explorer.py',label='探索');page_link('pages/2_Workbench.py',label='AI 工作台');page_link('pages/3_Approval.py',label='审批');page_link('pages/4_Reports.py',label='报告')
+			if st.button('◀',key='sidebar_collapse',help='收起导航',use_container_width=_B):st.session_state['sidebar_collapsed']=True;st.rerun()
+			page_link('app.py',label='总览',icon='home');page_link('pages/1_Projects.py',label='项目',icon='folder');page_link('pages/5_Project_Explorer.py',label='探索',icon='account_tree');page_link('pages/2_Workbench.py',label='AI 工作台',icon='smart_toy');page_link('pages/3_Approval.py',label='审批',icon='fact_check');page_link('pages/4_Reports.py',label='报告',icon='description')
 			if pending:st.markdown(f'<div class="side-pending">待审批 <b>{len(pending)}</b></div>',unsafe_allow_html=_B)
 			st.markdown('<div class="side-rule"></div>',unsafe_allow_html=_B);mode='LLM'if settings.llm_enabled else'离线确定性';root=str(settings.workspace_root);short='workspace/';st.markdown(f'<div class="side-note">运行模式<br><b>{mode}</b></div><div class="side-note" style="margin-top:.55rem" title="{root}">数据目录<br>{short}</div>',unsafe_allow_html=_B)
 		st.markdown('<div class="sidebar-expanded"></div>',unsafe_allow_html=_B)
 	st.markdown(f'<div class="page-{active}" aria-hidden="true"></div>',unsafe_allow_html=_B)
 def page_link(page:str,label:str,icon:str|_A=_A)->_A:
-	'多页导航链接；图标参数保留兼容，视觉上不显示表情符号。'
+	'多页导航链接；侧栏使用 Material 图标，文字仅作为可访问名称。'
+	if icon:
+		try:
+			st.page_link(page,label=label,icon=f':material/{icon}:',help=label)
+			return
+		except Exception:
+			pass
 	try:st.page_link(page,label=label)
 	except Exception:st.markdown(f"**{label}**")
 def hero(title:str,subtitle:str,badges:list[str]|_A=_A)->_A:st.markdown(f'<h1 class="sr-only">{title}</h1><div class="mast"><div class="mast-title" aria-hidden="true">{title}</div><p>{subtitle}</p></div>',unsafe_allow_html=_B)
