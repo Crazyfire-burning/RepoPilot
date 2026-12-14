@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import re
 from collections import defaultdict, deque
@@ -13,7 +14,7 @@ from repo_pilot.indexing.index_builder import IndexBundle, load_index
 from repo_pilot.indexing.python_call_analyzer import PythonCallAnalyzer
 from repo_pilot.indexing.python_dataflow_analyzer import PythonDataflowAnalyzer
 from repo_pilot.schemas.dataflow import CallSiteRecord, DataFlowFact, FunctionInfo, PythonAnalysis
-from repo_pilot.schemas.graph import GraphEdge, GraphEdgeDetail, GraphNode, GraphNodeDetail, GraphView
+from repo_pilot.schemas.graph import ExecutionFlow, GraphEdge, GraphEdgeDetail, GraphNode, GraphNodeDetail, GraphView
 from repo_pilot.workspace.manager import WorkspaceManager
 from repo_pilot.workspace.metadata import read_project_metadata
 
@@ -71,37 +72,116 @@ class GraphService:
         ]
 
     def get_entrypoints(self, project_id: str) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": flow.entry_symbol_id or "",
+                "label": flow.label,
+                "file_path": flow.entry_path,
+                "line": flow.entry_line,
+                "entry_name": flow.entry_kind,
+                "rule": flow.entry_kind,
+                "confidence": flow.confidence,
+            }
+            for flow in self.get_execution_flows(project_id)
+            if flow.resolution == "resolved" and flow.entry_symbol_id
+        ]
+
+    def get_execution_flows(self, project_id: str) -> list[ExecutionFlow]:
         bundle = self._bundle(project_id)
         analysis = self._analysis(project_id, bundle)
-        pairs = self._entrypoint_pairs(bundle, analysis)
-        production = [(entry, item) for entry, item in pairs if not item.file_path.startswith("tests/") and "/tests/" not in item.file_path]
-        if production:
-            pairs = production
-        results: list[dict[str, Any]] = []
-        seen: set[str] = set()
-        for entry, function in pairs:
-            if function.symbol_id in seen:
-                continue
-            seen.add(function.symbol_id)
-            results.append({'id': f'symbol:{function.symbol_id}', 'label': function.qualified_name, 'file_path': function.file_path, 'line': function.start_line, 'entry_name': entry.name, 'rule': entry.rule, 'confidence': entry.confidence})
-        return results
-
-    def _entrypoint_pairs(self, bundle: IndexBundle, analysis: PythonAnalysis) -> list[tuple[Any, FunctionInfo]]:
-        pairs: list[tuple[Any, FunctionInfo]] = []
+        working = self.manager.working_access(project_id)
+        functions = analysis.functions
+        by_file: dict[str, list[FunctionInfo]] = {}
+        for item in functions:
+            by_file.setdefault(item.file_path, []).append(item)
+        flows: list[ExecutionFlow] = []
         for entry in bundle.entrypoints:
-            candidates = [item for item in analysis.functions if item.file_path == entry.path]
-            if not candidates:
+            flow = self._flow_for_entry(project_id, entry, analysis, by_file, working)
+            if flow is not None:
+                flows.append(flow)
+        # Never fall back to arbitrary functions. Unresolved entries remain visible with warnings.
+        return flows
+
+    def _flow_for_entry(self, project_id: str, entry: Any, analysis: PythonAnalysis, by_file: dict[str, list[FunctionInfo]], working: Any) -> ExecutionFlow | None:
+        kind = entry.kind
+        if kind == "python_console_script":
+            target = (entry.description or "").strip()
+            match = re.match(r"([A-Za-z_][\w.]*):([A-Za-z_]\w*)", target)
+            if not match:
+                return ExecutionFlow(flow_id=self._flow_id("console", entry.path, entry.name), label=f"console script · {entry.name}", entry_kind=kind, entry_path=entry.path, entry_line=entry.line, resolution="unresolved", confidence=entry.confidence, description=target, evidence=entry.rule, warnings=["console script 目标无法解析为 module:function"])
+            module, function_name = match.groups()
+            candidates = [item for item in analysis.functions if item.name == function_name and (item.file_path == module.replace(".", "/") + ".py" or item.file_path.endswith("/" + module.replace(".", "/") + ".py") or item.file_path == module.replace(".", "/") + "/__init__.py")]
+            return self._resolved_flow("console", entry, candidates, entry_expression=f"{module}:{function_name}", evidence=entry.rule)
+
+        if kind in {"python_main", "python_package_main"}:
+            targets = self._main_guard_targets(working, entry.path)
+            if not targets:
+                return ExecutionFlow(flow_id=self._flow_id("main", entry.path, entry.name, str(entry.line or "")), label=f"{entry.name} · {entry.path}", entry_kind=kind, entry_path=entry.path, entry_line=entry.line, resolution="unresolved", confidence=entry.confidence, description=entry.description, evidence=entry.rule, warnings=["未找到 main guard 中可映射的项目内部函数；可用“指定函数局部关系”手动探索"])
+            candidates: list[FunctionInfo] = []
+            for target in targets:
+                candidates.extend([item for item in by_file.get(entry.path, []) if item.name == target["function_name"]])
+            unique = {item.symbol_id: item for item in candidates}
+            return self._resolved_flow("main_guard", entry, list(unique.values()), entry_expression=targets[0]["expression"], evidence=targets[0]["evidence"])
+
+        if kind in {"java_main", "cpp_main"}:
+            candidates = [item for item in analysis.functions if item.name == "main"]
+            return self._resolved_flow("symbol", entry, candidates, entry_expression=entry.name, evidence=entry.rule)
+        return None
+
+    def _resolved_flow(self, source_kind: str, entry: Any, candidates: list[FunctionInfo], *, entry_expression: str = "", evidence: str = "") -> ExecutionFlow:
+        unique = {item.symbol_id: item for item in candidates}
+        warnings: list[str] = []
+        resolution = "resolved"
+        chosen = None
+        if len(unique) == 1:
+            chosen = next(iter(unique.values()))
+        elif len(unique) > 1:
+            resolution = "ambiguous"
+            warnings.append("入口候选不唯一，未自动选择；请使用“指定函数局部关系”。")
+        else:
+            resolution = "unresolved"
+            warnings.append("入口无法映射到项目内部函数，未回退到其他函数。")
+        line = chosen.start_line if chosen else entry.line
+        expression = entry_expression or (chosen.name + "()" if chosen else "")
+        return ExecutionFlow(
+            flow_id=self._flow_id(source_kind, entry.path, chosen.qualified_name if chosen else entry.name, str(line or "")),
+            label=f"{chosen.qualified_name}() · {entry.path}:{line}" if chosen else f"{entry.name} · {entry.path}",
+            entry_kind=source_kind,
+            entry_path=entry.path,
+            entry_line=line,
+            entry_symbol_id=f"symbol:{chosen.symbol_id}" if chosen else None,
+            entry_expression=expression,
+            confidence=entry.confidence,
+            resolution=resolution,
+            description=entry.description,
+            evidence=evidence or entry.rule,
+            warnings=warnings,
+        )
+
+    @staticmethod
+    def _flow_id(kind: str, *parts: Any) -> str:
+        import hashlib
+
+        return "flow:" + hashlib.sha1(("|".join([kind, *[str(part) for part in parts]])).encode("utf-8")).hexdigest()[:16]
+
+    @staticmethod
+    def _main_guard_targets(working: Any, rel_path: str) -> list[dict[str, Any]]:
+        try:
+            source = working.read_text(rel_path)
+            tree = ast.parse(source)
+        except Exception:
+            return []
+        targets: list[dict[str, Any]] = []
+        for node in tree.body:
+            if not isinstance(node, ast.If):
                 continue
-            name = (entry.name or '').split('.')[-1].lower()
-            exact = [item for item in candidates if item.name.lower() == name]
-            chosen = exact[0] if exact else None
-            if chosen is None and entry.line:
-                near = [item for item in candidates if abs(item.start_line - entry.line) <= 2]
-                chosen = near[0] if near else None
-            if chosen is None:
-                chosen = candidates[0]
-            pairs.append((entry, chosen))
-        return pairs
+            text = ast.unparse(node.test).replace(" ", "")
+            if not (("__name__==\"__main__\"" in text) or ("__name__=='__main__'" in text) or ("\"__main__\"==__name__" in text)):
+                continue
+            for child in ast.walk(node):
+                if isinstance(child, ast.Call) and isinstance(child.func, ast.Name):
+                    targets.append({"function_name": child.func.id, "expression": ast.unparse(child), "line": child.lineno, "evidence": ast.unparse(node)[:600]})
+        return targets
 
     def get_architecture_graph(self, project_id: str, depth: int = 2) -> GraphView:
         bundle = self._bundle(project_id)
@@ -113,11 +193,11 @@ class GraphService:
             name = metadata.name
         except Exception:
             name = project_id
-        project_node = GraphNode(id=f"project:{project_id}", label=name, kind="project", language=None)
+        files = [record for record in bundle.files if not record.is_binary]
+        project_node = GraphNode(id=f"project:{project_id}", label=name, kind="project", language=None, metadata={"file_count": len(files), "top_level_dirs": sorted({item.path.split("/")[0] for item in files if "/" in item.path})})
         nodes: list[GraphNode] = [project_node]
         edges: list[GraphEdge] = []
         warnings: list[str] = []
-        files = [record for record in bundle.files if not record.is_binary]
         dirs: dict[str, GraphNode] = {}
         for record in files:
             parts = record.path.split("/")
@@ -130,7 +210,8 @@ class GraphService:
                 label = parts[index - 1]
                 if any(existing.label == label for existing in dirs.values()):
                     label = path
-                node = GraphNode(id=f"dir:{path}", label=label, kind="directory", file_path=path, parent_id=f"dir:{'/'.join(parts[:index - 1])}" if index > 1 else project_node.id)
+                descendants = [item for item in files if item.path.startswith(path + "/")]
+                node = GraphNode(id=f"dir:{path}", label=label, kind="directory", file_path=path, parent_id=f"dir:{'/'.join(parts[:index - 1])}" if index > 1 else project_node.id, metadata={"file_count": len(descendants), "child_count": len({item.path[len(path) + 1:].split("/")[0] for item in descendants if "/" in item.path[len(path) + 1:]})})
                 dirs[path] = node
                 nodes.append(node)
             if depth <= 1 and len(parts) > 1:
@@ -145,7 +226,7 @@ class GraphService:
                     parent_id=f"dir:{'/'.join(parts[:-1])}" if len(parts) > 1 else project_node.id,
                     start_line=1,
                     end_line=max(1, record.lines),
-                    metadata={"size_bytes": record.size_bytes, "language": record.language},
+                    metadata={"size_bytes": record.size_bytes, "language": record.language, "lines": record.lines},
                 )
             )
         for node in dirs.values():
@@ -183,7 +264,22 @@ class GraphService:
         self._graph_cache[cache_key] = graph
         return graph
 
-    def get_call_graph(self, project_id: str, focus_symbol_id: str | None = None, direction: str = "both", depth: int = 1) -> GraphView:
+    def get_index_token(self, project_id: str) -> str:
+        bundle = self._bundle(project_id)
+        return bundle.manifest.cache_token or bundle.manifest.indexed_at
+
+    def get_call_graph_for_flow(self, project_id: str, flow_id: str, depth: int = 2) -> GraphView:
+        flow = next((item for item in self.get_execution_flows(project_id) if item.flow_id == flow_id), None)
+        if flow is None:
+            return GraphView(project_id=project_id, view="call", warnings=["未找到执行流程；不会回退到其他入口或函数。"])
+        if flow.resolution != "resolved" or not flow.entry_symbol_id:
+            return GraphView(project_id=project_id, view="call", warnings=[*(flow.warnings or []), "该入口未映射到可靠函数，不能生成执行流程。"], focus_id=None)
+        return self.get_call_graph(project_id, flow.entry_symbol_id, "callees", depth=depth)
+
+    def get_function_neighborhood(self, project_id: str, symbol_id: str, direction: str = "both", depth: int = 1) -> GraphView:
+        return self.get_call_graph(project_id, symbol_id, direction, depth=depth)
+
+    def get_call_graph(self, project_id: str, focus_symbol_id: str | None = None, direction: str = "callees", depth: int = 2) -> GraphView:
         bundle = self._bundle(project_id)
         cache_key = (project_id, "call", f"{bundle.manifest.cache_token or bundle.manifest.indexed_at}:{focus_symbol_id}:{direction}:{depth}")
         if cache_key in self._graph_cache:
@@ -200,32 +296,39 @@ class GraphService:
         focus = focus_symbol_id
         if focus and not focus.startswith("symbol:"):
             focus = f"symbol:{focus}"
-        if focus not in functions:
-            focus = self._entry_function(bundle, analysis) or (next(iter(functions), None) if functions else None)
-        selected: set[str] = set()
-        if focus:
-            selected.add(focus)
-            adjacency: dict[str, list[str]] = defaultdict(list)
-            for call in resolved:
-                source, target = f"symbol:{call.caller_id}", f"symbol:{call.callee_id}"
-                if direction in {"both", "callees"}:
-                    adjacency[source].append(target)
-                if direction in {"both", "callers"}:
-                    adjacency[target].append(source)
-            queue = deque([(focus, 0)])
-            seen = {focus}
-            while queue:
-                current, level = queue.popleft()
-                if level >= max(1, min(depth, 3)):
-                    continue
-                for neighbor in adjacency.get(current, []):
-                    if neighbor not in seen:
-                        seen.add(neighbor)
-                        selected.add(neighbor)
-                        queue.append((neighbor, level + 1))
+        roots: list[str] = []
+        if focus in functions:
+            roots = [focus]
+        elif focus_symbol_id is None:
+            roots = [flow.entry_symbol_id for flow in self.get_execution_flows(project_id) if flow.resolution == "resolved" and flow.entry_symbol_id in functions]
+            if not roots:
+                warnings.append("未识别到可靠执行入口；请使用“指定函数局部关系”手动选择函数。")
         else:
-            selected = set(functions)
-        nodes = [self._function_node(functions[key]) for key in selected if key in functions]
+            warnings.append("指定函数不存在，未回退到其他函数。")
+        adjacency: dict[str, list[str]] = defaultdict(list)
+        for call in resolved:
+            source, target = f"symbol:{call.caller_id}", f"symbol:{call.callee_id}"
+            if direction in {"both", "callees"}:
+                adjacency[source].append(target)
+            if direction in {"both", "callers"}:
+                adjacency[target].append(source)
+        selected: set[str] = set()
+        queue = deque((root, 0) for root in roots if root in functions)
+        seen = {root for root in roots if root in functions}
+        selected.update(seen)
+        order = list(roots)
+        while queue:
+            current, level = queue.popleft()
+            if level >= max(1, min(depth, 4)):
+                continue
+            for neighbor in adjacency.get(current, []):
+                if neighbor not in seen:
+                    seen.add(neighbor)
+                    selected.add(neighbor)
+                    order.append(neighbor)
+                    queue.append((neighbor, level + 1))
+        ordered_ids = [item for item in dict.fromkeys(order) if item in selected]
+        nodes = [self._function_node(functions[key]) for key in ordered_ids if key in functions]
         edges = [
             GraphEdge(
                 id=_edge_id("calls", f"symbol:{call.caller_id}", f"symbol:{call.callee_id}", call.line, call.call_expression),
@@ -241,9 +344,18 @@ class GraphService:
             for call in resolved
             if f"symbol:{call.caller_id}" in selected and f"symbol:{call.callee_id}" in selected
         ]
-        if len(nodes) > 300 or len(edges) > 600:
-            warnings.append("调用图较大，已限制为局部关系；可通过搜索或降低深度查看。")
-        graph = GraphView(project_id=project_id, view="call", nodes=nodes[:300], edges=edges[:600], warnings=warnings, focus_id=focus, truncated=len(nodes) > 300 or len(edges) > 600)
+        truncated = False
+        if len(nodes) > 300:
+            nodes = nodes[:300]
+            kept = {node.id for node in nodes}
+            edges = [edge for edge in edges if edge.source in kept and edge.target in kept]
+            truncated = True
+        if len(edges) > 600:
+            edges = edges[:600]
+            truncated = True
+        if truncated:
+            warnings.append("调用图较大，已限制显示；保留了一个完整的节点-边子图。")
+        graph = GraphView(project_id=project_id, view="call", nodes=nodes, edges=edges, warnings=warnings, focus_id=ordered_ids[0] if ordered_ids else None, truncated=truncated)
         self._graph_cache[cache_key] = graph
         return graph
 
@@ -353,8 +465,13 @@ class GraphService:
             except (OSError, ValueError):
                 detail.source = ""
         call_graph = self.get_call_graph(project_id, node_id if node_id.startswith("symbol:") else None, depth=1)
-        detail.incoming = [edge for edge in call_graph.edges if edge.target == node.id]
-        detail.outgoing = [edge for edge in call_graph.edges if edge.source == node.id]
+        if node_id.startswith("symbol:") or node_id.startswith("fact:"):
+            detail.incoming = [edge for edge in call_graph.edges if edge.target == node.id]
+            detail.outgoing = [edge for edge in call_graph.edges if edge.source == node.id]
+        else:
+            architecture = self.get_architecture_graph(project_id, depth=2)
+            detail.incoming = [edge for edge in architecture.edges if edge.target == node.id]
+            detail.outgoing = [edge for edge in architecture.edges if edge.source == node.id]
         labels = {item.id: item.label for item in call_graph.nodes}
         detail.callers = [{"id": edge.source, "label": labels.get(edge.source, edge.source), "line": edge.line} for edge in detail.incoming]
         detail.callees = [{"id": edge.target, "label": labels.get(edge.target, edge.target), "line": edge.line} for edge in detail.outgoing]
@@ -421,7 +538,7 @@ class GraphService:
     def _function_node(function: FunctionInfo) -> GraphNode:
         return GraphNode(
             id=f"symbol:{function.symbol_id}",
-            label=function.name,
+            label=function.qualified_name or function.name,
             kind="method" if function.class_name else "function",
             file_path=function.file_path,
             start_line=function.start_line,

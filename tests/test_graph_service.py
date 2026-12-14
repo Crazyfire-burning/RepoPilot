@@ -76,3 +76,45 @@ def test_graph_cache_is_invalidated_by_reindex(services, import_demo):
     assert first is not second
     assert second.project_id == project_id
     assert second.nodes and second.edges
+
+
+def test_execution_flow_uses_main_guard_not_first_function(services, import_demo):
+    metadata = import_demo("python_inventory_bug", "入口流程")
+    graph_service = GraphService(services["settings"], services["manager"])
+    flows = graph_service.get_execution_flows(metadata["project_id"])
+    assert flows
+    main_flow = next(flow for flow in flows if "main()" in flow.label)
+    assert main_flow.resolution == "resolved"
+    assert main_flow.entry_symbol_id
+    graph = graph_service.get_call_graph_for_flow(metadata["project_id"], main_flow.flow_id, depth=3)
+    labels = {node.label for node in graph.nodes}
+    assert "main" in labels
+    assert "Product.subtotal" in labels
+
+
+def test_architecture_tree_uses_contains_not_imports(services, import_demo):
+    metadata = import_demo("python_inventory_bug", "树布局")
+    graph_service = GraphService(services["settings"], services["manager"])
+    graph = graph_service.get_architecture_graph(metadata["project_id"], depth=2)
+    from repo_pilot.visualization.plotly_graph import _architecture_positions
+    positions = _architecture_positions(graph)
+    assert graph.focus_id == f"project:{metadata['project_id']}"
+    assert positions[graph.focus_id][0] == 0
+    for edge in graph.edges:
+        if edge.relation == "contains":
+            assert edge.source in positions and edge.target in positions
+    filtered = graph.model_copy(update={"edges": [edge for edge in graph.edges if edge.relation != "imports"]})
+    assert _architecture_positions(filtered) == positions
+    by_id = {node.id: node for node in graph.nodes}
+    for edge in graph.edges:
+        if edge.relation == "contains":
+            assert positions[edge.target][0] > positions[edge.source][0]
+            assert by_id[edge.source].kind in {"project", "directory"}
+
+
+def test_invalid_focus_does_not_fallback_to_another_function(services, import_demo):
+    metadata = import_demo("python_inventory_bug", "无效焦点")
+    graph_service = GraphService(services["settings"], services["manager"])
+    graph = graph_service.get_call_graph(metadata["project_id"], "symbol:missing", "callees", 2)
+    assert graph.nodes == []
+    assert any("未回退" in warning or "不存在" in warning for warning in graph.warnings)

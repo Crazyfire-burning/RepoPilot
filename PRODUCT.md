@@ -50,7 +50,8 @@ RepoPilot 的差异是“可探索、可追溯的代码关系模型”，而不�
 已确认能力：
 
 - 多语言文件、符号、import、入口候选与索引诊断；
-- 项目架构图、Python 函数调用图、函数级基础数据流；
+- 按 `contains` 父子关系树状布局的项目架构图、按 ExecutionFlow 展示的 Python 调用图和函数级基础数据流；
+- `imports` 独立依赖图层，默认弱化/关闭，不参与架构树布局；
 - 节点搜索、节点详情、调用者/被调用者、关系证据和源码片段；
 - LLM 节点/路径解释，以及无 LLM 时的模板摘要；
 - TestAgent `review_patch`：应用前独立诊断与 Diff 审查；
@@ -78,7 +79,7 @@ RepoPilot 的差异是“可探索、可追溯的代码关系模型”，而不�
 ## Evidence on Hand
 
 - `demo_projects/`：Python、Java、JavaScript、C/C++ 演示仓库，其中两个包含可验证 Bug；
-- `tests/`：51 项测试（49 passed / 2 skipped），覆盖原有回归、架构图、调用图、数据流、GraphService、RuntimeDiagnostic、审查工作流与探索页；
+- `tests/`：56 项测试（54 passed / 2 skipped），覆盖原有回归、架构图、调用图、数据流、GraphService、RuntimeDiagnostic、审查工作流与探索页；
 - `docs/screenshots/`：总览、项目、探索、审批、报告页面截图；
 - 当前 `workspace/` 中有演示项目和待审批 Patch；
 - `README.md`：新定位、启动、图谱视图、修复辅助闭环与已知边界。

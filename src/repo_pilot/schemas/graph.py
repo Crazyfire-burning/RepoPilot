@@ -67,3 +67,18 @@ class GraphEdgeDetail(GraphEdge):
     source_node: GraphNode | None = None
     target_node: GraphNode | None = None
     static_analysis_note: str = ""
+
+
+class ExecutionFlow(BaseModel):
+    flow_id: str
+    label: str
+    entry_kind: str
+    entry_path: str
+    entry_line: int | None = None
+    entry_symbol_id: str | None = None
+    entry_expression: str | None = None
+    confidence: float = 0.0
+    resolution: str = "resolved"
+    description: str = ""
+    evidence: str = ""
+    warnings: list[str] = Field(default_factory=list)

@@ -19,6 +19,7 @@ class FunctionInfo(BaseModel):
     positional_parameters: list[str] = Field(default_factory=list)
     keyword_only_parameters: list[str] = Field(default_factory=list)
     signature: str = ""
+    return_type: str | None = None
 
 
 class CallSiteRecord(BaseModel):

@@ -34,17 +34,46 @@ RELATION_COLORS = {
 
 
 def _architecture_positions(graph: GraphView) -> dict[str, tuple[float, float]]:
+    """按 contains 父子关系递归计算树状布局；imports 不参与坐标。"""
+    by_id = {node.id: node for node in graph.nodes}
+    children: dict[str, list[str]] = defaultdict(list)
+    for edge in graph.edges:
+        if edge.relation == "contains" and edge.source in by_id and edge.target in by_id:
+            children[edge.source].append(edge.target)
+    roots = [node.id for node in graph.nodes if node.kind == "project"]
+    if not roots:
+        roots = [node.id for node in graph.nodes if node.parent_id is None or node.parent_id not in by_id]
     positions: dict[str, tuple[float, float]] = {}
-    project = next((node for node in graph.nodes if node.kind == "project"), None)
-    directories = sorted([node for node in graph.nodes if node.kind == "directory"], key=lambda item: item.file_path or "")
-    files = sorted([node for node in graph.nodes if node.kind == "file"], key=lambda item: item.file_path or "")
-    if project:
-        positions[project.id] = (0, 0)
-    for index, node in enumerate(directories):
-        positions[node.id] = (1.2, (index - (len(directories) - 1) / 2) * 1.1)
-    columns = 6
-    for index, node in enumerate(files):
-        positions[node.id] = (3.0 + (index % columns) * 1.15, (index // columns) * 1.3 - (max(0, len(files) // columns)) * 0.58)
+    next_leaf = 0
+
+    def stable_order(node_id: str):
+        node = by_id[node_id]
+        return (0 if node.kind == "directory" else 1, node.file_path or node.label)
+
+    def layout(node_id: str, depth: int) -> tuple[float, float]:
+        nonlocal next_leaf
+        if node_id in positions:
+            y = positions[node_id][1]
+            return y, y
+        ordered = sorted(dict.fromkeys(children.get(node_id, [])), key=stable_order)
+        if not ordered:
+            y = float(next_leaf)
+            next_leaf += 1
+            positions[node_id] = (depth * 2.4, y)
+            return y, y
+        ranges = [layout(child, depth + 1) for child in ordered]
+        low = min(item[0] for item in ranges)
+        high = max(item[1] for item in ranges)
+        y = (low + high) / 2
+        positions[node_id] = (depth * 2.4, y)
+        return low, high
+
+    for root in roots:
+        layout(root, 0)
+    for node in graph.nodes:
+        if node.id not in positions:
+            positions[node.id] = (max(0, (node.file_path or "").count("/")) * 2.4, float(next_leaf))
+            next_leaf += 1
     return positions
 
 
@@ -101,17 +130,18 @@ def build_graph_figure(graph: GraphView, selected_node_id: str | None = None) ->
         if source is None or target is None:
             continue
         color = RELATION_COLORS.get(edge.relation, "#AEB8A9")
+        dash = "dot" if edge.relation == "imports" else "solid"
         fig.add_trace(
             go.Scatter(
                 x=[source[0], target[0]],
                 y=[source[1], target[1]],
                 mode="lines",
-                line={"color": color, "width": 1.4 if edge.relation == "calls" else 1},
+                line={"color": color, "width": 1.4 if edge.relation == "calls" else 1, "dash": dash},
                 hoverinfo="skip",
                 showlegend=False,
             )
         )
-        if len(graph.edges) <= 120:
+        if edge.relation != "imports":
             fig.add_annotation(
                 x=target[0],
                 y=target[1],
@@ -139,6 +169,8 @@ def build_graph_figure(graph: GraphView, selected_node_id: str | None = None) ->
         def display_label(node: GraphNode) -> str:
             if node.kind == "directory":
                 return (node.file_path or node.label).split("/")[-1][:18]
+            if node.kind in {"function", "method"} and node.qualified_name:
+                return node.qualified_name[:28]
             return node.label[:18]
 
         text = [display_label(node) for node in nodes]
@@ -175,7 +207,7 @@ def build_graph_figure(graph: GraphView, selected_node_id: str | None = None) ->
         yaxis={"visible": False, "fixedrange": False},
         legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "x": 0, "font": {"size": 10}},
         dragmode="pan",
-        height=min(1800, max(650, 180 + (sum(1 for node in graph.nodes if node.kind == "file") // 6 + 1) * 52)) if graph.view == "architecture" else (720 if len(graph.nodes) > 40 else 600),
+        height=min(1800, max(650, 200 + (sum(1 for node in graph.nodes if node.kind == "file") + 1) * 16)) if graph.view == "architecture" else (720 if len(graph.nodes) > 40 else 600),
         showlegend=True,
         clickmode="event+select",
     )

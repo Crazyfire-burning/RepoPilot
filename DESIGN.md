@@ -253,6 +253,7 @@ A four-step ruled strip for 导入 → 检索 → 审批 → 验证. The step nu
 The gate sits above diagnostics on the repair page: a hash-check status line, an optional comment field, then one pine primary action and two outlined secondary actions. It must be visible before the diff. Red Pencil appears only when the target hash is stale or the action is destructive.
 
 ### Project Explorer
+Architecture positions are computed recursively from `contains` edges as a left-to-right tree; `imports` are a separate, default-off layer and never influence coordinates. Call view is organized around function-entry ExecutionFlows; a separate function-neighborhood mode is labeled as local, not a full execution flow.
 The exploration surface is the product's primary workspace: a narrow left control column for view/focus/search, a wide center Plotly canvas, and a right node-detail panel. Architecture, call, and dataflow are separate views with separate legends; the graph never substitutes a guessed call for an unresolved one. Use Drafting Paper for the canvas, Pine Ink for resolved calls, muted rules for contains/imports, brass for parameters, and Red Pencil only for returns or failure states.
 
 ### Graph Node Detail

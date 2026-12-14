@@ -43,6 +43,7 @@ class PythonCallAnalyzer:
         for path, tree in trees.items():
             functions.extend(self._collect_functions(path, tree, symbols_by_file.get(path, [])))
         analysis.functions = functions
+        self._type_envs = self._build_type_envs(trees, functions)
         by_id = {item.symbol_id: item for item in functions}
         same_file: dict[str, list[FunctionInfo]] = {}
         by_class: dict[tuple[str, str], list[FunctionInfo]] = {}
@@ -85,14 +86,97 @@ class PythonCallAnalyzer:
                     call.assigned_to = match.group(1)
         return analysis
 
+    @staticmethod
+    def _annotation_type(annotation: ast.AST | None, class_names: set[str]) -> tuple[str | None, str | None]:
+        if annotation is None:
+            return None, None
+        text = ast.unparse(annotation).replace(" ", "")
+        if text in class_names:
+            return text, None
+        optional = text
+        if optional.startswith("Optional[") and optional.endswith("]"):
+            optional = optional[len("Optional["):-1]
+        if "|" in optional:
+            parts = [part for part in optional.split("|") if part not in {"None", "NoneType"}]
+            if len(parts) == 1:
+                optional = parts[0]
+        for wrapper in ("list", "List", "Sequence", "Iterable", "set", "Set", "tuple", "Tuple"):
+            prefix = wrapper + "["
+            if optional.startswith(prefix) and optional.endswith("]"):
+                inner = optional[len(prefix):-1]
+                if inner in class_names:
+                    return wrapper, inner
+        if optional in class_names:
+            return optional, None
+        return None, None
+
+    def _build_type_envs(self, trees: dict[str, ast.Module], functions: list[FunctionInfo]) -> dict[str, dict[str, str]]:
+        class_names = {item.class_name for item in functions if item.class_name}
+        function_by_file_name = {(item.file_path, item.name): item for item in functions}
+        envs: dict[str, dict[str, str]] = {}
+        for info in functions:
+            tree = trees.get(info.file_path)
+            if tree is None:
+                continue
+            node = next((item for item in ast.walk(tree) if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == info.name and item.lineno == info.start_line), None)
+            if node is None:
+                continue
+            env: dict[str, str] = {}
+            element_types: dict[str, str] = {}
+            for arg in [*getattr(node.args, "posonlyargs", []), *node.args.args, *node.args.kwonlyargs]:
+                type_name, element = self._annotation_type(arg.annotation, class_names)
+                if type_name:
+                    env[arg.arg] = type_name
+                if element:
+                    element_types[arg.arg] = element
+            for child in ast.walk(node):
+                if isinstance(child, ast.Assign):
+                    type_name, element = self._infer_expression_type(child.value, env, element_types, class_names, function_by_file_name, info.file_path)
+                    for target in child.targets:
+                        if isinstance(target, ast.Name):
+                            if type_name:
+                                env[target.id] = type_name
+                            if element:
+                                element_types[target.id] = element
+                elif isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name):
+                    type_name, element = self._annotation_type(child.annotation, class_names)
+                    if type_name:
+                        env[child.target.id] = type_name
+                    if element:
+                        element_types[child.target.id] = element
+                elif isinstance(child, (ast.For, ast.AsyncFor)) and isinstance(child.target, ast.Name):
+                    iter_name = child.iter.id if isinstance(child.iter, ast.Name) else ""
+                    if iter_name in element_types:
+                        env[child.target.id] = element_types[iter_name]
+            envs[info.symbol_id] = env
+        return envs
+
+    def _infer_expression_type(self, value: ast.AST, env: dict[str, str], element_types: dict[str, str], class_names: set[str], function_by_file_name: dict[tuple[str, str], FunctionInfo], file_path: str) -> tuple[str | None, str | None]:
+        if isinstance(value, ast.Name):
+            return env.get(value.id), element_types.get(value.id)
+        if isinstance(value, ast.Call):
+            func = value.func
+            if isinstance(func, ast.Name):
+                if func.id in class_names:
+                    return func.id, None
+                target = function_by_file_name.get((file_path, func.id))
+                if target and target.return_type:
+                    return target.return_type, None
+            if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
+                target = function_by_file_name.get((file_path, func.attr))
+                if target and target.return_type:
+                    return target.return_type, None
+        return None, None
+
     def _collect_functions(self, path: str, tree: ast.Module, symbols: list[SymbolRecord]) -> list[FunctionInfo]:
         result: list[FunctionInfo] = []
+        class_names = {item.name for item in symbols if item.kind == "class"}
         symbol_at = {(item.start_line, item.qualified_name): item for item in symbols if item.kind in {"function", "method"}}
         symbol_by_line = {item.start_line: item for item in symbols if item.kind in {"function", "method"}}
 
         def visit(node: ast.AST, class_stack: list[str], function_stack: list[str]) -> None:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                qualified = ".".join([*class_stack, *function_stack[-1:], node.name]) if function_stack else ".".join([*class_stack, node.name])
+                qualified = ".".join([*class_stack, *function_stack, node.name]) if function_stack else ".".join([*class_stack, node.name])
                 class_name = class_stack[-1] if class_stack else None
                 symbol = symbol_at.get((node.lineno, qualified)) or symbol_by_line.get(node.lineno)
                 sid = symbol.symbol_id if symbol else symbol_id("python", path, qualified, node.lineno)
@@ -111,6 +195,7 @@ class PythonCallAnalyzer:
                         positional_parameters=params,
                         keyword_only_parameters=keyword_only,
                         signature=f"{node.name}({', '.join([*params, *keyword_only])})",
+                        return_type=self._annotation_type(node.returns, class_names)[0],
                     )
                 )
                 for child in node.body:
@@ -173,7 +258,7 @@ class PythonCallAnalyzer:
         analysis: PythonAnalysis,
     ) -> None:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            qualified = ".".join([*class_stack, *function_stack[-1:], node.name]) if function_stack else ".".join([*class_stack, node.name])
+            qualified = ".".join([*class_stack, *function_stack, node.name]) if function_stack else ".".join([*class_stack, node.name])
             fn = next((item for item in analysis.functions if item.file_path == path and item.qualified_name == qualified and item.start_line == node.lineno), None)
             if fn is None:
                 return
@@ -253,7 +338,10 @@ class PythonCallAnalyzer:
             return
         candidates: list[FunctionInfo] = []
         if base in {"self", "cls"} and class_name:
-            candidates = list(by_class.get((path, class_name), []))
+            candidates = [item for item in by_class.get((path, class_name), []) if item.name == name]
+        elif base and base in self._type_envs.get(current.symbol_id, {}):
+            inferred_class = self._type_envs[current.symbol_id][base]
+            candidates = [item for item in analysis.functions if item.class_name == inferred_class and item.name == name]
         elif base and base in module_map:
             candidates = [item for item in analysis.functions if item.file_path == module_map[base] and item.name == name]
         elif base is None:

@@ -76,12 +76,16 @@ REPOPILOT_LLM_MODEL=deepseek-chat
 
 ### A. 探索项目结构（约 1 分钟）
 
+架构视图按 `contains` 父子关系递归布局：项目根节点在左，目录逐级展开，文件作为叶子节点挂在所属目录下；文件名显示在节点旁，悬浮显示完整路径。`imports` 是独立依赖图层，默认关闭，可通过「显示文件依赖」开关查看，不参与树状坐标计算。
+
 1. 打开「项目管理」→「内置演示项目」→ 导入 `python_inventory_bug`。
 2. 进入「项目探索」→「架构视图」。
 3. 点击 `inventory`、`service.py`，查看右侧路径、行号与源码。
 4. 搜索 `calculate_total`，聚焦节点。
 
 ### B. 查看调用关系（约 1 分钟）
+
+调用视图以 `ExecutionFlow` 为单位：入口来自 `if __name__ == "__main__"` 中实际调用的函数、`__main__.py` 或 `[project.scripts]`；没有可靠入口时不会回退到第一个函数。另提供「指定函数局部关系」模式，并明确标注它不是完整执行流程。
 
 1. 切到「调用视图」，聚焦 `main`。
 2. 观察 `main → format_receipt → summarize` 的局部调用。
@@ -235,7 +239,7 @@ workspace/projects/{project_id}/
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-当前测试：**51 collected / 49 passed / 2 skipped**（Windows 符号链接权限导致 2 个跳过）。
+当前测试：**56 collected / 54 passed / 2 skipped**（Windows 符号链接权限导致 2 个跳过）。
 
 覆盖：
 
@@ -267,6 +271,8 @@ $env:PYTHONPATH="src"
 ## 12. 已知边界
 
 - 架构图只画仓库内部可解析 import；第三方依赖在文件详情中展示。
+- 架构图布局只使用 `contains` 父子关系；`imports` 默认隐藏且不参与坐标计算。
+- 调用视图展示静态可达关系，不代表运行时轨迹；分支、循环和动态派发可能影响实际执行路径。
 - 调用图目前只对 Python 做保守解析；Java/JavaScript/C/C++ 暂以架构图为主。
 - 数据流只覆盖函数边界参数/返回值和简单 def-use；不承诺 CFG/PDG/SSA、分支合并和对象字段追踪。
 - 不自动安装依赖、不执行未知启动脚本、不自动启动服务。
