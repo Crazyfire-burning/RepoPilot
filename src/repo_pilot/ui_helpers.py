@@ -118,11 +118,14 @@ def inject_css()->_A:st.markdown(f'''
         [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] {{ justify-content: center; padding: .35rem .55rem !important; }}
         [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] > span:last-child {{ display: none !important; }}
         [data-testid="stSidebar"] a span[data-testid="stIconMaterial"] {{ font-family: "Material Symbols Rounded", "Material Icons", sans-serif !important; font-size: 1.28rem !important; line-height: 1 !important; color: inherit !important; font-weight: 400 !important; }}
-        .rp-icon-toggle {{ display: inline-flex; width: 2.15rem; height: 2.15rem; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--rule-strong); border-radius: 999px; background: transparent; color: var(--sidebar-text); cursor: pointer; }}
+        .rp-icon-toggle {{ display: inline-flex; width: 2.15rem; height: 2.15rem; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--sidebar-text); cursor: pointer; }}
         .rp-icon-toggle:hover {{ color: #FFFFFF; border-color: var(--brass); }}
         .rp-icon-toggle svg {{ width: 1.18rem; height: 1.18rem; display: block; }}
         .rp-toggle-wrap {{ display: flex; justify-content: flex-end; margin: .1rem 0 .25rem; }}
-        .rp-expand-fixed {{ position: fixed; top: .3rem; left: .35rem; z-index: 10001; background: #F6F7F1; color: var(--ink); border-color: var(--rule-strong); }}
+        .rp-expand-fixed {{ position: fixed; top: .3rem; left: .35rem; z-index: 10001; display: none; color: var(--ink); }}
+        body:has(.sidebar-collapsed) .rp-expand-fixed,
+        body:has([data-testid="stSidebar"][data-collapsed="true"]) .rp-expand-fixed {{ display: inline-flex; }}
+        body:has([data-testid="stSidebar"][data-collapsed="true"]) .block-container {{ padding-left: 2.9rem !important; }}
         [class*="st-key-sidebar_collapse"], [class*="st-key-sidebar_expand"] {{ display: none !important; }}
         .rp-nav {{ display: flex; flex-direction: column; align-items: flex-start; gap: .18rem; margin: .55rem 0 .7rem; }}
         .rp-nav-link {{ display: flex; width: 2.25rem; height: 2.25rem; align-items: center; justify-content: center; color: var(--sidebar-text); border-radius: 999px; text-decoration: none; border-left: 2px solid transparent; }}
@@ -237,7 +240,16 @@ _SIDEBAR_JS = """
       if(btn.dataset.rpBound === '1') return;
       btn.dataset.rpBound = '1';
       btn.addEventListener('click', function(){
-        const hidden = doc.querySelector('[class*="st-key-' + btn.dataset.target + '"] button');
+        const target = btn.dataset.target;
+        if(target === 'sidebar_collapse'){
+          const native = doc.querySelector('[data-testid="stSidebarCollapseButton"] button');
+          if(native){ native.click(); return; }
+        }
+        if(target === 'sidebar_expand'){
+          const native = doc.querySelector('[data-testid="stExpandSidebarButton"]');
+          if(native){ native.click(); return; }
+        }
+        const hidden = doc.querySelector('[class*="st-key-' + target + '"] button');
         if(hidden) hidden.click();
       });
     });
@@ -265,20 +277,14 @@ def _sidebar_links(active:str)->str:
 
 def sidebar_nav(active:str='home')->_A:
 	settings=get_settings();services=get_services();pending=services['task'].list_pending_approvals()
-	collapsed=bool(st.session_state.get('sidebar_collapsed',False))
-	if collapsed:
-		st.markdown('<div class="sidebar-collapsed"></div>',unsafe_allow_html=_B)
-		st.markdown(f'<button class="rp-icon-toggle rp-expand-fixed" data-target="sidebar_expand" title="展开导航" aria-label="展开导航">{_PANEL_ICON}</button>',unsafe_allow_html=_B)
-		if st.button(' ',key='sidebar_expand',help='展开导航',use_container_width=False):st.session_state['sidebar_collapsed']=False;st.rerun()
-	else:
-		with st.sidebar:
-			st.markdown('<div class="brand">RepoPilot</div><div class="brand-sub">代码关系探索 / 辅助修复</div>',unsafe_allow_html=_B)
-			st.markdown(f'<div class="rp-toggle-wrap"><button class="rp-icon-toggle" data-target="sidebar_collapse" title="收起导航" aria-label="收起导航">{_PANEL_ICON}</button></div>',unsafe_allow_html=_B)
-			if st.button(' ',key='sidebar_collapse',help='收起导航',use_container_width=_B):st.session_state['sidebar_collapsed']=True;st.rerun()
-			st.markdown(_sidebar_links(active),unsafe_allow_html=_B)
-			if pending:st.markdown(f'<div class="side-pending">待审批 <b>{len(pending)}</b></div>',unsafe_allow_html=_B)
-			st.markdown('<div class="side-rule"></div>',unsafe_allow_html=_B);mode='LLM'if settings.llm_enabled else'离线确定性';root=str(settings.workspace_root);short='workspace/';st.markdown(f'<div class="side-note">运行模式<br><b>{mode}</b></div><div class="side-note" style="margin-top:.55rem" title="{root}">数据目录<br>{short}</div>',unsafe_allow_html=_B)
-		st.markdown('<div class="sidebar-expanded"></div>',unsafe_allow_html=_B)
+	st.markdown(f'<button class="rp-icon-toggle rp-expand-fixed" data-target="sidebar_expand" title="展开导航" aria-label="展开导航">{_PANEL_ICON}</button>',unsafe_allow_html=_B)
+	with st.sidebar:
+		st.markdown('<div class="brand">RepoPilot</div><div class="brand-sub">代码关系探索 / 辅助修复</div>',unsafe_allow_html=_B)
+		st.markdown(f'<div class="rp-toggle-wrap"><button class="rp-icon-toggle" data-target="sidebar_collapse" title="收起导航" aria-label="收起导航">{_PANEL_ICON}</button></div>',unsafe_allow_html=_B)
+		st.markdown(_sidebar_links(active),unsafe_allow_html=_B)
+		if pending:st.markdown(f'<div class="side-pending">待审批 <b>{len(pending)}</b></div>',unsafe_allow_html=_B)
+		st.markdown('<div class="side-rule"></div>',unsafe_allow_html=_B);mode='LLM'if settings.llm_enabled else'离线确定性';root=str(settings.workspace_root);short='workspace/';st.markdown(f'<div class="side-note">运行模式<br><b>{mode}</b></div><div class="side-note" style="margin-top:.55rem" title="{root}">数据目录<br>{short}</div>',unsafe_allow_html=_B)
+	st.markdown('<div class="sidebar-expanded"></div>',unsafe_allow_html=_B)
 	components.html(_SIDEBAR_JS,height=0)
 	st.markdown(f'<div class="page-{active}" aria-hidden="true"></div>',unsafe_allow_html=_B)
 def page_link(page:str,label:str,icon:str|_A=_A)->_A:
