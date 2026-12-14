@@ -42,9 +42,9 @@ def _architecture_positions(graph: GraphView) -> dict[str, tuple[float, float]]:
         positions[project.id] = (0, 0)
     for index, node in enumerate(directories):
         positions[node.id] = (1.2, (index - (len(directories) - 1) / 2) * 1.1)
-    columns = 3
+    columns = 6
     for index, node in enumerate(files):
-        positions[node.id] = (3.1 + (index % columns) * 1.35, (index // columns) * 1.05 - (max(0, len(files) // columns)) * 0.5)
+        positions[node.id] = (3.0 + (index % columns) * 1.15, (index // columns) * 1.3 - (max(0, len(files) // columns)) * 0.58)
     return positions
 
 
@@ -136,27 +136,30 @@ def build_graph_figure(graph: GraphView, selected_node_id: str | None = None) ->
             continue
         x = [positions.get(node.id, (0, 0))[0] for node in nodes]
         y = [positions.get(node.id, (0, 0))[1] for node in nodes]
-        show_text = not (kind == "file" and len(nodes) > 10) and len(nodes) < 30
-        selected_present = any(node.id == selected_node_id for node in nodes)
-        text = [node.label if show_text or node.id == selected_node_id else "" for node in nodes]
+        def display_label(node: GraphNode) -> str:
+            if node.kind == "directory":
+                return (node.file_path or node.label).split("/")[-1][:18]
+            return node.label[:18]
+
+        text = [display_label(node) for node in nodes]
         fig.add_trace(
             go.Scatter(
                 x=x,
                 y=y,
-                mode="markers+text" if show_text or selected_present else "markers",
+                mode="markers+text",
                 text=text,
-                textposition="middle right",
-                textfont={"family": "Segoe UI, system-ui, sans-serif", "size": 11, "color": "#1B211D"},
+                textposition="top center",
+                textfont={"family": "Segoe UI, system-ui, sans-serif", "size": 8 if len(graph.nodes) > 40 else 10, "color": "#1B211D"},
                 marker={
-                    "size": [18 if node.id == selected_node_id else 13 for node in nodes],
+                    "size": [20 if node.id == selected_node_id else 14 for node in nodes],
                     "color": color,
                     "line": {
                         "color": ["#B2492F" if node.id == selected_node_id else "#F6F7F1" for node in nodes],
                         "width": [2 if node.id == selected_node_id else 1 for node in nodes],
                     },
                 },
-                customdata=[[node.id, node.kind, node.file_path or "", node.start_line or ""] for node in nodes],
-                hovertemplate="<b>%{text}</b><br>%{customdata[1]} · %{customdata[2]}:%{customdata[3]}<extra></extra>",
+                customdata=[[node.id, node.kind, node.file_path or "", node.start_line or "", node.label] for node in nodes],
+                hovertemplate="<b>%{customdata[4]}</b><br>%{customdata[1]} · %{customdata[2]}:%{customdata[3]}<extra></extra>",
                 name=kind,
                 showlegend=True,
             )
@@ -169,10 +172,11 @@ def build_graph_figure(graph: GraphView, selected_node_id: str | None = None) ->
         font={"family": "Segoe UI, system-ui, sans-serif", "color": "#1B211D"},
         hoverlabel={"bgcolor": "#F6F7F1", "font": {"color": "#1B211D", "family": "Segoe UI"}},
         xaxis={"visible": False, "fixedrange": False},
-        yaxis={"visible": False, "fixedrange": False, "scaleanchor": "x", "scaleratio": 1},
+        yaxis={"visible": False, "fixedrange": False},
         legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "x": 0, "font": {"size": 10}},
         dragmode="pan",
-        height=560,
+        height=min(1800, max(650, 180 + (sum(1 for node in graph.nodes if node.kind == "file") // 6 + 1) * 52)) if graph.view == "architecture" else (720 if len(graph.nodes) > 40 else 600),
         showlegend=True,
+        clickmode="event+select",
     )
     return fig

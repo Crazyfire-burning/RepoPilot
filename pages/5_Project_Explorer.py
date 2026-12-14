@@ -32,11 +32,20 @@ st.markdown(
     body:has(.page-explorer) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Project_Explorer"] span {
         color: #FFFFFF !important;
     }
+    [class*="st-key-node-detail-panel"] {
+        position: fixed !important; top: 3rem; right: 1.2rem; width: min(430px, 42vw);
+        height: calc(100vh - 4.2rem); overflow: auto; z-index: 9999;
+        background: #F6F7F1; border: 1px solid #1B211D; border-radius: 2px;
+        padding: 1rem 1.1rem 1.4rem; box-shadow: 0 10px 34px rgba(27,33,29,.22);
+        resize: horizontal;
+    }
+    [class*="st-key-node-detail-panel"] .stButton button { min-height: 1.8rem; font-size: .78rem; }
+    [class*="st-key-node-detail-panel"] p { max-width: none; }
     </style>
     """,
     unsafe_allow_html=True,
 )
-hero("项目探索", "从项目结构进入模块、文件和函数；调用与数据流分开呈现，所有关系都可回到源码。")
+hero("项目探索", "")
 
 services = get_services()
 graph_service = services["graph"]
@@ -46,116 +55,107 @@ if not project_id:
     st.info("请先在「项目管理」导入一个仓库。")
     st.stop()
 
-view = st.radio("视图", ["架构视图", "调用视图", "数据流视图"], horizontal=True, key="graph_view")
+# 视图与展开层级同一行，节省首屏高度。
+top = st.columns([2.1, 1, 1], gap="large")
+with top[0]:
+    view = st.radio("视图", ["架构视图", "调用视图", "数据流视图"], horizontal=True, key="graph_view", label_visibility="collapsed")
+with top[1]:
+    depth = st.selectbox("展开层级", [1, 2], index=1, format_func=lambda value: "项目 / 一级目录" if value == 1 else "目录 / 文件", label_visibility="collapsed")
+with top[2]:
+    st.caption("点击节点查看详情；拖动右侧面板右下角调整宽度。")
+
 functions = graph_service.get_functions(project_id)
 function_labels = {f"{item['label']} · {item['file_path']}:{item['start_line']}": item["id"] for item in functions}
 default_function = next((label for label in function_labels if "main" in label), next(iter(function_labels), None))
+focus_id = None
 
 if view == "架构视图":
-    depth = st.selectbox("展开层级", [1, 2], index=1, format_func=lambda value: "项目 / 一级目录" if value == 1 else "目录 / 文件")
     graph = graph_service.get_architecture_graph(project_id, depth=depth)
-    focus_id = None
+    view_label = "架构视图"
 elif view == "调用视图":
-    cols = st.columns([2, 1, 1])
-    focus_label = cols[0].selectbox("聚焦函数", list(function_labels), index=list(function_labels).index(default_function) if default_function else 0) if function_labels else None
-    direction_label = cols[1].selectbox("方向", ["上下游", "只看被调用", "只看调用者"])
-    depth = cols[2].selectbox("深度", [1, 2], index=0)
+    controls = st.columns([2, 1, 1], gap="large")
+    focus_label = controls[0].selectbox("聚焦函数", list(function_labels), index=list(function_labels).index(default_function) if default_function else 0) if function_labels else None
+    direction_label = controls[1].selectbox("方向", ["上下游", "只看被调用", "只看调用者"])
     focus_id = function_labels.get(focus_label) if focus_label else None
     graph = graph_service.get_call_graph(project_id, focus_id, {"上下游": "both", "只看被调用": "callees", "只看调用者": "callers"}[direction_label], depth=depth)
+    view_label = "调用视图"
 else:
     if not function_labels:
         st.info("当前项目没有可展示的 Python 函数。")
         st.stop()
-    cols = st.columns([2, 1])
-    focus_label = cols[0].selectbox("函数范围", list(function_labels), index=list(function_labels).index(default_function) if default_function else 0)
+    controls = st.columns([2, 1], gap="large")
+    focus_label = controls[0].selectbox("函数范围", list(function_labels), index=list(function_labels).index(default_function) if default_function else 0)
     focus_id = function_labels[focus_label]
     base_graph = graph_service.get_dataflow_graph(project_id, focus_id)
     variable_names = sorted({node.label for node in base_graph.nodes if node.kind in {"parameter", "variable", "return"}})
-    variable = cols[1].selectbox("变量过滤", ["全部变量"] + variable_names)
+    variable = controls[1].selectbox("变量过滤", ["全部变量"] + variable_names)
     graph = graph_service.get_dataflow_graph(project_id, focus_id, None if variable == "全部变量" else variable)
+    view_label = "数据流视图"
 
-left, center, right = st.columns([0.75, 2.2, 1.15], gap="large")
-with left:
-    st.markdown("### 探索")
-    query = st.text_input("搜索节点", placeholder="函数、文件或目录名")
-    if query:
-        results = graph_service.search_nodes(project_id, query)
-        if results:
-            labels = {f"{item['label']} · {item['kind']}": item["id"] for item in results}
-            picked = st.selectbox("搜索结果", list(labels), key="graph_search_result")
-            if st.button("聚焦所选节点", use_container_width=True):
-                st.session_state["selected_node_id"] = labels[picked]
-                st.rerun()
-        else:
-            st.caption("没有匹配节点。")
-    quick_nodes = {
-        f"{node.kind} · {node.label} · {node.file_path or ''}": node.id
-        for node in graph.nodes
-        if node.kind in {"project", "directory", "file", "function", "method"}
-    }
-    if quick_nodes:
-        picked_node = st.selectbox("快速定位节点", list(quick_nodes), key=f"quick-node-{view}")
-        if st.button("查看所选节点", use_container_width=True):
-            st.session_state["selected_node_id"] = quick_nodes[picked_node]
+# 搜索框直接位于视图标题下方；左侧不再占用图谱面积。
+st.markdown(f"### {view_label} · {len(graph.nodes)} 个节点 / {len(graph.edges)} 条边")
+query = st.text_input("搜索节点", placeholder="函数、文件或目录名", label_visibility="collapsed")
+if query:
+    results = graph_service.search_nodes(project_id, query)
+    if results:
+        labels = {f"{item['label']} · {item['kind']}": item["id"] for item in results}
+        picked = st.selectbox("搜索结果", list(labels), key="graph_search_result")
+        if st.button("定位搜索结果", use_container_width=False):
+            st.session_state["selected_node_id"] = labels[picked]
+            st.session_state["detail_open"] = True
             st.rerun()
-    st.markdown("### 图例")
-    st.caption("节点：项目 / 目录 / 文件 / 函数 / 方法 / 参数 / 变量 / 返回")
-    st.caption("关系：contains、imports、calls、passes_argument、returns、defines、uses、depends_on")
-    st.caption("无法解析的调用不会画成确定边。")
-    if graph.warnings:
-        st.markdown("### 解析提示")
-        for warning in graph.warnings[:5]:
-            st.caption(warning)
-
-with center:
-    st.markdown(f"### {view} · {len(graph.nodes)} 个节点 / {len(graph.edges)} 条边")
-    figure = build_graph_figure(graph, st.session_state.get("selected_node_id"))
-    selected_id = None
-    try:
-        event = st.plotly_chart(
-            figure,
-            use_container_width=True,
-            on_select="rerun",
-            selection_mode="points",
-            key=f"graph-chart-{view}-{focus_id or 'architecture'}",
-        )
-        points = getattr(getattr(event, "selection", None), "points", None) or []
-        if points:
-            custom = points[0].get("customdata")
-            selected_id = custom[0] if isinstance(custom, list) else custom
-    except TypeError:
-        st.plotly_chart(figure, use_container_width=True, key=f"graph-chart-{view}-{focus_id or 'architecture'}")
-    if selected_id:
-        st.session_state["selected_node_id"] = selected_id
-
-    if graph.edges:
-        edge_labels = {f"{edge.relation} · {edge.file_path}:{edge.line}": edge.id for edge in graph.edges[:80]}
-        edge_pick = st.selectbox("查看关系证据", ["选择一个关系"] + list(edge_labels), key="graph_edge_pick")
-        if edge_pick != "选择一个关系":
-            edge_id = edge_labels[edge_pick]
-            edge = next((item for item in graph.edges if item.id == edge_id), None)
-            if edge:
-                st.markdown(f"**{edge.relation}** · `{edge.file_path}:{edge.line}` · {edge.resolution}")
-                if edge.evidence:
-                    st.code(edge.evidence, language="text")
-                st.caption("静态分析结果，不代表运行时轨迹。")
-
-with right:
-    st.markdown("### 节点详情")
-    selected_node_id = st.session_state.get("selected_node_id")
-    if not selected_node_id:
-        st.caption("在图中点击节点，或使用左侧搜索。")
     else:
-        detail = graph_service.get_node_detail(project_id, selected_node_id)
-        if detail is None:
-            st.caption("节点详情不可用。")
-        else:
-            st.markdown(f"#### {detail.label}")
+        st.caption("没有匹配节点。")
+
+figure = build_graph_figure(graph, st.session_state.get("selected_node_id"))
+selected_id = None
+try:
+    event = st.plotly_chart(
+        figure,
+        use_container_width=True,
+        on_select="rerun",
+        selection_mode="points",
+        key=f"graph-chart-{view}-{focus_id or 'architecture'}",
+    )
+    points = getattr(getattr(event, "selection", None), "points", None) or []
+    if points:
+        custom = points[0].get("customdata")
+        selected_id = custom[0] if isinstance(custom, list) else custom
+except TypeError:
+    st.plotly_chart(figure, use_container_width=True, key=f"graph-chart-{view}-{focus_id or 'architecture'}")
+if selected_id:
+    st.session_state["selected_node_id"] = selected_id
+    st.session_state["detail_open"] = True
+
+if graph.warnings:
+    for warning in graph.warnings[:4]:
+        st.caption(f"提示：{warning}")
+
+if graph.edges:
+    edge_labels = {f"{edge.relation} · {edge.file_path}:{edge.line}": edge.id for edge in graph.edges[:80]}
+    edge_pick = st.selectbox("查看关系证据", ["选择一个关系"] + list(edge_labels), key="graph_edge_pick")
+    if edge_pick != "选择一个关系":
+        edge = next((item for item in graph.edges if item.id == edge_labels[edge_pick]), None)
+        if edge:
+            st.caption(f"{edge.relation} · `{edge.file_path}:{edge.line}` · {edge.resolution}")
+            if edge.evidence:
+                st.code(edge.evidence, language="text")
+
+selected_node_id = st.session_state.get("selected_node_id")
+if selected_node_id and st.session_state.get("detail_open", True):
+    detail = graph_service.get_node_detail(project_id, selected_node_id)
+    if detail is not None:
+        with st.container(key="node-detail-panel"):
+            head = st.columns([4, 1])
+            head[0].markdown(f"### {detail.label}")
+            if head[1].button("收起", key="close-node-detail", use_container_width=True):
+                st.session_state["detail_open"] = False
+                st.rerun()
             st.caption(f"{detail.kind} · `{detail.file_path or '—'}`:{detail.start_line or '—'}-{detail.end_line or '—'}")
             if detail.signature:
                 st.code(detail.signature, language="text")
             if detail.docstring:
-                st.markdown(detail.docstring[:1200])
+                st.markdown(detail.docstring[:1000])
             if detail.source:
                 with st.expander("源码片段", expanded=False):
                     st.code(detail.source, language="python" if detail.language == "python" else "text")
@@ -170,8 +170,7 @@ with right:
             if st.button("AI 解释当前节点", use_container_width=True):
                 with st.spinner("基于当前节点与真实源码生成解释..."):
                     try:
-                        explanation = explain_service.explain_node(detail.model_dump())
-                        st.session_state["graph_explanation"] = explanation
+                        st.session_state["graph_explanation"] = explain_service.explain_node(detail.model_dump())
                     except Exception as exc:
                         error_block(exc, "解释失败")
             if st.session_state.get("graph_explanation"):
@@ -179,5 +178,6 @@ with right:
                 st.markdown(st.session_state["graph_explanation"])
             if not explain_service.available:
                 st.caption("当前为离线模式：显示模板摘要，不会伪装成 LLM 语义解释。")
+            st.caption("拖动右下角调整面板宽度")
 
 st.caption("图谱为静态代码关系；调用图只展示可保守解析的 Python 调用，数据流不代表运行时具体值。")
