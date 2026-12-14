@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from repo_pilot.ui_helpers import (  # noqa: E402
+    _PANEL_ICON,
     error_block,
     get_services,
     hero,
@@ -43,8 +44,16 @@ st.markdown(
     .rp-panel-grip { position: fixed; width: 6px; z-index: 10002; cursor: ew-resize; background: transparent; }
     .rp-panel-grip:hover { background: #C9A45C; }
     [class*="st-key-node-detail-panel"] .stButton button { min-height: 1.8rem; font-size: .78rem; }
+    [class*="st-key-node-detail-header"] { position: sticky !important; top: 0; z-index: 30; background: #F6F7F1; padding: .1rem 0 .25rem; margin: 0 0 .3rem; border-bottom: 1px solid #D7DDD3; }
+    [class*="st-key-node-detail-header"] [data-testid="stVerticalBlock"] { gap: .02rem !important; }
+    [class*="st-key-node-detail-header"] h4 { font-size: 1rem; line-height: 1.15; margin: 0 0 .08rem; }
+    [class*="st-key-node-detail-header"] [data-testid="stCaptionContainer"] { margin: 0 !important; padding: 0 !important; line-height: 1.25 !important; font-size: .68rem !important; }
+    [class*="st-key-node-detail-header"] [data-testid="stCaptionContainer"] p { margin: 0 !important; line-height: 1.25 !important; }
     [class*="st-key-close-node-detail"] button { width: 1.9rem !important; height: 1.9rem !important; min-height: 1.9rem !important; padding: 0 !important; border-radius: 999px !important; background: #F6F7F1 !important; color: #1B211D !important; border: 1px solid #AEB8A9 !important; box-shadow: none !important; }
     [class*="st-key-node-detail-panel"] p { max-width: none; }
+    .rp-detail-fixed { position: fixed; top: .3rem; right: .35rem; z-index: 10000; background: #F6F7F1; color: #1B211D; border-color: var(--rule-strong); }
+    .rp-panel-close { width: 1.9rem; height: 1.9rem; background: #F6F7F1; color: #1B211D; border-color: var(--rule-strong); }
+    [class*="st-key-detail_toggle"], [class*="st-key-close-node-detail"] { display: none !important; }
     [class*="st-key-detail_toggle"] { position: fixed !important; top: .25rem !important; right: .35rem !important; z-index: 10000 !important; width: auto !important; }
     [class*="st-key-detail_toggle"] button { width: 2.15rem !important; height: 2.15rem !important; min-height: 2.15rem !important; padding: 0 !important; border-radius: 999px !important; background: #F6F7F1 !important; color: #1B211D !important; border: 1px solid #AEB8A9 !important; font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif !important; font-size: .8rem !important; box-shadow: none !important; }
     </style>
@@ -271,14 +280,23 @@ selected_node_id = st.session_state.get(selected_node_key)
 if st.session_state.get(detail_open_key, True):
     detail = graph_service.get_node_detail(project_id, selected_node_id) if selected_node_id else None
     with st.container(key="node-detail-panel"):
-        head = st.columns([1, 7])
-        if head[0].button("▶", key="close-node-detail", help="收起详情"):
-            st.session_state[detail_open_key] = False
-            st.rerun()
-        if detail is not None:
-            head[1].markdown(f"### {detail.label}")
-        else:
-            head[1].markdown("### 节点详情")
+        with st.container(key="node-detail-header"):
+            head = st.columns([1, 12], gap="small")
+            head[0].markdown(f'<button class="rp-icon-toggle rp-panel-close" data-target="close-node-detail" title="收起详情" aria-label="收起详情">{_PANEL_ICON}</button>', unsafe_allow_html=True)
+            if head[0].button(" ", key="close-node-detail", help="收起详情"):
+                st.session_state[detail_open_key] = False
+                st.rerun()
+            if detail is not None:
+                head[1].markdown(f"#### {detail.label}")
+                head[1].caption(f"{detail.kind} · `{detail.file_path or '—'}`:{detail.start_line or '—'}-{detail.end_line or '—'}")
+                metadata = detail.metadata or {}
+                if metadata.get("file_count") is not None:
+                    head[1].caption(f"文件数：{metadata['file_count']} ｜ 子目录：{metadata.get('child_count', 0)}")
+                if metadata.get("language"):
+                    head[1].caption(f"语言：{metadata['language']} ｜ 行数：{metadata.get('lines', '—')} ｜ 大小：{metadata.get('size_bytes', '—')} B")
+            else:
+                head[1].markdown("#### 节点详情")
+                head[1].caption("选择图中的一个节点查看详情。")
         if current_flow is not None:
             st.markdown("#### 执行流程说明")
             st.caption(current_flow.label)
@@ -292,12 +310,6 @@ if st.session_state.get(detail_open_key, True):
                 st.markdown(st.session_state[flow_explanation_key])
             st.markdown('<div class="hair"></div>', unsafe_allow_html=True)
         if detail is not None:
-            st.caption(f"{detail.kind} · `{detail.file_path or '—'}`:{detail.start_line or '—'}-{detail.end_line or '—'}")
-            metadata = detail.metadata or {}
-            if metadata.get("file_count") is not None:
-                st.caption(f"文件数：{metadata['file_count']} ｜ 子目录：{metadata.get('child_count', 0)}")
-            if metadata.get("language"):
-                st.caption(f"语言：{metadata['language']} ｜ 行数：{metadata.get('lines', '—')} ｜ 大小：{metadata.get('size_bytes', '—')} B")
             if detail.signature:
                 st.code(detail.signature, language="text")
             if detail.docstring:
@@ -330,11 +342,9 @@ if st.session_state.get(detail_open_key, True):
                 st.markdown(st.session_state[explanation_key])
             if not explain_service.available:
                 st.caption("当前为离线模式：显示模板摘要，不会伪装成 LLM 语义解释。")
-        else:
-            st.caption("选择图中的一个节点查看详情，或在调用视图中查看执行流程说明。")
-
 if not st.session_state.get(detail_open_key, True):
-    if st.button("◀", key="detail_toggle", help="展开详情"):
+    st.markdown(f'<button class="rp-icon-toggle rp-detail-fixed" data-target="detail_toggle" title="展开详情" aria-label="展开详情">{_PANEL_ICON}</button>', unsafe_allow_html=True)
+    if st.button(" ", key="detail_toggle", help="展开详情"):
         st.session_state[detail_open_key] = True
         st.rerun()
 

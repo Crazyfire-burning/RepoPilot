@@ -21,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 import streamlit as st
+import streamlit.components.v1 as components
 ROOT=Path(__file__).resolve().parents[2]
 SRC=Path(__file__).resolve().parents[1]
 if str(SRC)not in sys.path:sys.path.insert(0,str(SRC))
@@ -117,8 +118,20 @@ def inject_css()->_A:st.markdown(f'''
         [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] {{ justify-content: center; padding: .35rem .55rem !important; }}
         [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] > span:last-child {{ display: none !important; }}
         [data-testid="stSidebar"] a span[data-testid="stIconMaterial"] {{ font-family: "Material Symbols Rounded", "Material Icons", sans-serif !important; font-size: 1.28rem !important; line-height: 1 !important; color: inherit !important; font-weight: 400 !important; }}
+        .rp-icon-toggle {{ display: inline-flex; width: 2.15rem; height: 2.15rem; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--rule-strong); border-radius: 999px; background: transparent; color: var(--sidebar-text); cursor: pointer; }}
+        .rp-icon-toggle:hover {{ color: #FFFFFF; border-color: var(--brass); }}
+        .rp-icon-toggle svg {{ width: 1.18rem; height: 1.18rem; display: block; }}
+        .rp-toggle-wrap {{ display: flex; justify-content: flex-end; margin: .1rem 0 .25rem; }}
+        .rp-expand-fixed {{ position: fixed; top: .3rem; left: .35rem; z-index: 10001; background: #F6F7F1; color: var(--ink); border-color: var(--rule-strong); }}
+        [class*="st-key-sidebar_collapse"], [class*="st-key-sidebar_expand"] {{ display: none !important; }}
+        .rp-nav {{ display: flex; flex-direction: column; align-items: flex-start; gap: .18rem; margin: .55rem 0 .7rem; }}
+        .rp-nav-link {{ display: flex; width: 2.25rem; height: 2.25rem; align-items: center; justify-content: center; color: var(--sidebar-text); border-radius: 999px; text-decoration: none; border-left: 2px solid transparent; }}
+        .rp-nav-link:hover {{ color: #FFFFFF; background: rgba(255,255,255,.08); }}
+        .rp-nav-link.active {{ color: #FFFFFF; border-left-color: var(--brass); background: rgba(255,255,255,.06); }}
+        .rp-nav-link svg {{ width: 1.2rem; height: 1.2rem; display: block; }}
         [data-testid="stSidebar"] [class*="st-key-sidebar_collapse"] {{ display: flex; justify-content: flex-end; }}
-        [data-testid="stSidebar"] [class*="st-key-sidebar_collapse"] button {{ background: transparent !important; color: var(--sidebar-text) !important; border: 0 !important; min-height: 1.5rem !important; padding: .05rem .25rem !important; font-size: .8rem !important; }}
+        [data-testid="stSidebar"] [class*="st-key-sidebar_collapse"] button {{ width: 2.15rem !important; height: 2.15rem !important; min-height: 2.15rem !important; padding: 0 !important; font-size: 0 !important; background-color: transparent !important; background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjQzZEMEM0iBzdHJva2Utd2lkdGg9IjEuNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSIzIiB5PSI0IiB3aWR0aD0iMTgiIGhlaWdodD0iMTYiIHJ4PSIyIi8+PHBhdGggZD0iTTkgNHYxNiIvPjxwYXRoIGQ9Ik02IDl2NiIvPjwvc3ZnPg==") !important; background-repeat: no-repeat !important; background-position: center !important; background-size: 1.18rem 1.18rem !important; border: 1px solid rgba(198,208,196,.28) !important; border-radius: 999px !important; box-shadow: none !important; }}
+        body:has(.sidebar-collapsed) [class*="st-key-sidebar_expand"] button {{ width: 2.15rem !important; height: 2.15rem !important; min-height: 2.15rem !important; padding: 0 !important; font-size: 0 !important; background-color: #F6F7F1 !important; background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUIyMTFEIiBzdHJva2Utd2lkdGg9IjEuNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSIzIiB5PSI0IiB3aWR0aD0iMTgiIGhlaWdodD0iMTYiIHJ4PSIyIi8+PHBhdGggZD0iTTkgNHYxNiIvPjxwYXRoIGQ9Ik02IDl2NiIvPjwvc3ZnPg==") !important; background-repeat: no-repeat !important; background-position: center !important; background-size: 1.18rem 1.18rem !important; border: 1px solid var(--rule-strong) !important; border-radius: 999px !important; box-shadow: none !important; }}
         [data-testid="stSidebar"] a span {{ font-family: {BODY} !important; font-size: .84rem !important; }}
         [data-testid="stSidebar"] a:hover {{ color: #FFFFFF !important; background: transparent !important; border-left-color: #788A79; }}
         body:has(.page-home) [data-testid="stSidebar"] a[href=""],
@@ -214,20 +227,59 @@ def inject_css()->_A:st.markdown(f'''
         }}
         </style>
         ''',unsafe_allow_html=_B)
+_PANEL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M6 9v6"/></svg>'
+_SIDEBAR_JS = """
+<script>
+(function(){
+  const doc = window.parent.document;
+  function bind(){
+    doc.querySelectorAll('.rp-icon-toggle').forEach(function(btn){
+      if(btn.dataset.rpBound === '1') return;
+      btn.dataset.rpBound = '1';
+      btn.addEventListener('click', function(){
+        const hidden = doc.querySelector('[class*="st-key-' + btn.dataset.target + '"] button');
+        if(hidden) hidden.click();
+      });
+    });
+  }
+  bind();
+  new MutationObserver(bind).observe(doc.body, {childList:true, subtree:true});
+})();
+</script>
+"""
+
+def _sidebar_links(active:str)->str:
+	items=[
+		('home','/','总览','<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-7h5v7"/>'),
+		('projects','/Projects','项目','<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/>'),
+		('explorer','/Project_Explorer','探索','<circle cx="6" cy="5" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="6" cy="19" r="2"/><path d="M8 5h4a2 2 0 0 1 2 2v3M8 19h4a2 2 0 0 0 2-2v-3M12 12h4"/>'),
+		('workbench','/Workbench','AI 工作台','<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/><path d="M9 17h6"/>'),
+		('approval','/Approval','审批','<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2"/><path d="M8.5 13.5l2.2 2.2 4.3-4.3"/>'),
+		('reports','/Reports','报告','<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4"/><path d="M9 12h6M9 16h6"/>'),
+	]
+	links=[]
+	for key,href,label,path in items:
+		cls='rp-nav-link active'if key==active else'rp-nav-link'
+		links.append(f'<a class="{cls}" href="{href}" title="{label}" aria-label="{label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{path}</svg></a>')
+	return '<nav class="rp-nav" aria-label="主导航">' + ''.join(links) + '</nav>'
+
 def sidebar_nav(active:str='home')->_A:
 	settings=get_settings();services=get_services();pending=services['task'].list_pending_approvals()
 	collapsed=bool(st.session_state.get('sidebar_collapsed',False))
 	if collapsed:
 		st.markdown('<div class="sidebar-collapsed"></div>',unsafe_allow_html=_B)
-		if st.button('▶',key='sidebar_expand',help='展开导航',use_container_width=False):st.session_state['sidebar_collapsed']=False;st.rerun()
+		st.markdown(f'<button class="rp-icon-toggle rp-expand-fixed" data-target="sidebar_expand" title="展开导航" aria-label="展开导航">{_PANEL_ICON}</button>',unsafe_allow_html=_B)
+		if st.button(' ',key='sidebar_expand',help='展开导航',use_container_width=False):st.session_state['sidebar_collapsed']=False;st.rerun()
 	else:
 		with st.sidebar:
 			st.markdown('<div class="brand">RepoPilot</div><div class="brand-sub">代码关系探索 / 辅助修复</div>',unsafe_allow_html=_B)
-			if st.button('◀',key='sidebar_collapse',help='收起导航',use_container_width=_B):st.session_state['sidebar_collapsed']=True;st.rerun()
-			page_link('app.py',label='总览',icon='home');page_link('pages/1_Projects.py',label='项目',icon='folder');page_link('pages/5_Project_Explorer.py',label='探索',icon='account_tree');page_link('pages/2_Workbench.py',label='AI 工作台',icon='smart_toy');page_link('pages/3_Approval.py',label='审批',icon='fact_check');page_link('pages/4_Reports.py',label='报告',icon='description')
+			st.markdown(f'<div class="rp-toggle-wrap"><button class="rp-icon-toggle" data-target="sidebar_collapse" title="收起导航" aria-label="收起导航">{_PANEL_ICON}</button></div>',unsafe_allow_html=_B)
+			if st.button(' ',key='sidebar_collapse',help='收起导航',use_container_width=_B):st.session_state['sidebar_collapsed']=True;st.rerun()
+			st.markdown(_sidebar_links(active),unsafe_allow_html=_B)
 			if pending:st.markdown(f'<div class="side-pending">待审批 <b>{len(pending)}</b></div>',unsafe_allow_html=_B)
 			st.markdown('<div class="side-rule"></div>',unsafe_allow_html=_B);mode='LLM'if settings.llm_enabled else'离线确定性';root=str(settings.workspace_root);short='workspace/';st.markdown(f'<div class="side-note">运行模式<br><b>{mode}</b></div><div class="side-note" style="margin-top:.55rem" title="{root}">数据目录<br>{short}</div>',unsafe_allow_html=_B)
 		st.markdown('<div class="sidebar-expanded"></div>',unsafe_allow_html=_B)
+	components.html(_SIDEBAR_JS,height=0)
 	st.markdown(f'<div class="page-{active}" aria-hidden="true"></div>',unsafe_allow_html=_B)
 def page_link(page:str,label:str,icon:str|_A=_A)->_A:
 	'多页导航链接；侧栏使用 Material 图标，文字仅作为可访问名称。'
