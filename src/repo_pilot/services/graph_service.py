@@ -70,6 +70,39 @@ class GraphService:
             for item in analysis.functions
         ]
 
+    def get_entrypoints(self, project_id: str) -> list[dict[str, Any]]:
+        bundle = self._bundle(project_id)
+        analysis = self._analysis(project_id, bundle)
+        pairs = self._entrypoint_pairs(bundle, analysis)
+        production = [(entry, item) for entry, item in pairs if not item.file_path.startswith("tests/") and "/tests/" not in item.file_path]
+        if production:
+            pairs = production
+        results: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for entry, function in pairs:
+            if function.symbol_id in seen:
+                continue
+            seen.add(function.symbol_id)
+            results.append({'id': f'symbol:{function.symbol_id}', 'label': function.qualified_name, 'file_path': function.file_path, 'line': function.start_line, 'entry_name': entry.name, 'rule': entry.rule, 'confidence': entry.confidence})
+        return results
+
+    def _entrypoint_pairs(self, bundle: IndexBundle, analysis: PythonAnalysis) -> list[tuple[Any, FunctionInfo]]:
+        pairs: list[tuple[Any, FunctionInfo]] = []
+        for entry in bundle.entrypoints:
+            candidates = [item for item in analysis.functions if item.file_path == entry.path]
+            if not candidates:
+                continue
+            name = (entry.name or '').split('.')[-1].lower()
+            exact = [item for item in candidates if item.name.lower() == name]
+            chosen = exact[0] if exact else None
+            if chosen is None and entry.line:
+                near = [item for item in candidates if abs(item.start_line - entry.line) <= 2]
+                chosen = near[0] if near else None
+            if chosen is None:
+                chosen = candidates[0]
+            pairs.append((entry, chosen))
+        return pairs
+
     def get_architecture_graph(self, project_id: str, depth: int = 2) -> GraphView:
         bundle = self._bundle(project_id)
         cache_key = (project_id, "architecture", f"{depth}:{bundle.manifest.cache_token or bundle.manifest.indexed_at}")

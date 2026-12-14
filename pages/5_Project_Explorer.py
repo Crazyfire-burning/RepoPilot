@@ -73,12 +73,15 @@ if view == "架构视图":
     graph = graph_service.get_architecture_graph(project_id, depth=depth)
     view_label = "架构视图"
 elif view == "调用视图":
-    controls = st.columns([2, 1, 1], gap="large")
-    focus_label = controls[0].selectbox("聚焦函数", list(function_labels), index=list(function_labels).index(default_function) if default_function else 0) if function_labels else None
-    direction_label = controls[1].selectbox("方向", ["上下游", "只看被调用", "只看调用者"])
-    focus_id = function_labels.get(focus_label) if focus_label else None
-    graph = graph_service.get_call_graph(project_id, focus_id, {"上下游": "both", "只看被调用": "callees", "只看调用者": "callers"}[direction_label], depth=depth)
-    view_label = "调用视图"
+    entries = graph_service.get_entrypoints(project_id)
+    entry_options = {"全部入口（执行流）": None}
+    entry_options.update({f"{item['label']} · {item['file_path']}:{item['line']}": item["id"] for item in entries})
+    controls = st.columns([2.3, 1.7], gap="large")
+    entry_label = controls[0].selectbox("执行入口", list(entry_options), index=0)
+    focus_id = entry_options[entry_label]
+    controls[1].caption(f"{len(entries)} 个入口候选；只显示从入口向下的可达调用，不混入无关调用者。")
+    graph = graph_service.get_call_graph(project_id, focus_id, "callees", depth=depth)
+    view_label = "调用视图 · 执行流"
 else:
     if not function_labels:
         st.info("当前项目没有可展示的 Python 函数。")
