@@ -58,9 +58,9 @@ def inject_css()->_A:st.markdown(f'''
         html {{ font-size: 16px; }}
         body, .stApp {{ background: var(--paper); color: var(--ink); font-family: {BODY}; font-size: 14px; line-height: 1.55; }}
         [data-testid="stAppViewContainer"], [data-testid="stMain"] {{ background: var(--paper); padding-top: 0 !important; }}
-        [data-testid="stHeader"] {{ background: transparent; height: 2rem; }}
+        [data-testid="stHeader"] {{ display: none !important; }}
         [data-testid="stToolbar"], #MainMenu, [data-testid="stDecoration"], [data-testid="stSidebarNav"] {{ visibility: hidden; display: none; }}
-        .block-container {{ max-width: 1440px; padding: .15rem 1.5rem 2rem 1.5rem !important; }}
+        .block-container {{ max-width: 1500px; padding: .05rem 1.3rem 1rem 1.3rem !important; }}
         [data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"], .stButton button, input, textarea {{ font-family: {BODY}; font-size: 14px; line-height: 1.55; }}
         h1, h2, h3, h4, .mast-title, .ledger strong, .project-strip b, .flow b {{
             font-family: {SERIF}; font-weight: 600; letter-spacing: -.015em; color: var(--ink);
@@ -73,9 +73,9 @@ def inject_css()->_A:st.markdown(f'''
         p {{ max-width: 76ch; }}
         a {{ color: var(--forest); }}
         .sr-only {{ position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }}
-        .mast {{ border-bottom: 1px solid var(--rule); padding: .05rem 0 .4rem; margin-bottom: .3rem; }}
-        .mast-title {{ font-size: 1.65rem; line-height: 1.12; letter-spacing: -.015em; }}
-        .mast p {{ margin: .16rem 0 0; color: var(--muted); font-size: .84rem; max-width: 78ch; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }}
+        .mast {{ border-bottom: 1px solid var(--rule); padding: 0 0 .3rem; margin: -.15rem 0 .25rem; }}
+        .mast-title {{ font-size: 1.45rem; line-height: 1.05; letter-spacing: -.01em; }}
+        .mast p {{ margin: .08rem 0 0; color: var(--muted); font-size: .78rem; max-width: 78ch; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }}
         .mast p:empty {{ display: none; }}
         .ledger {{ display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--rule-strong); border-bottom: 1px solid var(--rule-strong); margin: .25rem 0 1rem; }}
         .ledger > div {{ padding: .5rem .8rem; border-right: 1px solid var(--rule-strong); }}
@@ -85,6 +85,9 @@ def inject_css()->_A:st.markdown(f'''
         .ledger .ledger-text {{ font-size: 1.05rem; padding-top: .18rem; }}
         .ledger .attention, .side-pending b {{ color: var(--rust); }}
         .hair {{ border-top: 1px solid var(--rule-strong); margin: .55rem 0; }}
+        [data-testid="stVerticalBlock"] {{ gap: .22rem !important; }}
+        [data-testid="stElementContainer"] {{ margin-bottom: .1rem !important; }}
+        [data-testid="stCaptionContainer"] {{ margin: .05rem 0 !important; }}
         .flow {{ display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--rule-strong); border-bottom: 1px solid var(--rule-strong); margin: .8rem 0 .3rem; }}
         .flow > div {{ padding: .55rem .8rem; border-right: 1px solid var(--rule-strong); }}
         .flow > div:last-child {{ border-right: 0; }}
@@ -106,6 +109,9 @@ def inject_css()->_A:st.markdown(f'''
         body:has(.sidebar-collapsed) [data-testid="stSidebar"] {{ display: none !important; }}
         body:has(.sidebar-collapsed) [data-testid="stMain"] {{ margin-left: 0 !important; width: 100% !important; }}
         body:has(.sidebar-collapsed) [data-testid="stAppViewContainer"] {{ grid-template-columns: 0 1fr !important; }}
+        body:has(.sidebar-collapsed) [class*="st-key-sidebar_expand"] {{ position: fixed !important; top: .3rem !important; left: .35rem !important; z-index: 10001 !important; width: auto !important; }}
+        body:has(.sidebar-collapsed) [class*="st-key-sidebar_expand"] button {{ background: var(--ink) !important; color: #fff !important; border-color: var(--ink) !important; padding: .25rem .6rem !important; }}
+        body:has(.sidebar-collapsed) .block-container {{ padding-left: 3.4rem !important; }}
         [data-testid="stSidebar"] a {{ color: var(--sidebar-text) !important; text-decoration: none; display: block; padding: .2rem .55rem; border-left: 2px solid transparent; font-family: {BODY} !important; font-size: .84rem !important; }}
         [data-testid="stSidebar"] a span {{ font-family: {BODY} !important; font-size: .84rem !important; }}
         [data-testid="stSidebar"] a:hover {{ color: #FFFFFF !important; background: transparent !important; border-left-color: #788A79; }}
@@ -176,6 +182,10 @@ def inject_css()->_A:st.markdown(f'''
         [data-testid="stSelectbox"] .react-aria-ComboBox > div {{
             border: 1px solid var(--field-rule) !important; border-radius: 2px !important; background: var(--panel) !important;
         }}
+        [class*="st-key-graph_search"] .react-aria-TextField > div {{ border-radius: 999px !important; padding-left: .9rem !important; padding-right: .9rem !important; }}
+        [class*="st-key-graph_search"] [data-baseweb="input"],
+        [class*="st-key-graph_search"] div:has(> input),
+        [class*="st-key-graph_search"] input {{ border-radius: 999px !important; padding-left: .9rem !important; padding-right: .9rem !important; }}
         [data-testid="stTextInput"] div:has(> input), [data-testid="stTextArea"] div:has(> textarea) {{
             border: 1px solid var(--field-rule) !important; border-radius: 2px !important; background: var(--panel) !important;
         }}
@@ -192,11 +202,11 @@ def sidebar_nav(active:str='home')->_A:
 	collapsed=bool(st.session_state.get('sidebar_collapsed',False))
 	if collapsed:
 		st.markdown('<div class="sidebar-collapsed"></div>',unsafe_allow_html=_B)
-		if st.button('展开导航',key='sidebar_expand',use_container_width=False):st.session_state['sidebar_collapsed']=False;st.rerun()
+		if st.button('▶ 展开',key='sidebar_expand',use_container_width=False):st.session_state['sidebar_collapsed']=False;st.rerun()
 	else:
 		with st.sidebar:
 			st.markdown('<div class="brand">RepoPilot</div><div class="brand-sub">代码关系探索 / 辅助修复</div>',unsafe_allow_html=_B)
-			if st.button('‹ 收起导航',key='sidebar_collapse',use_container_width=_B):st.session_state['sidebar_collapsed']=True;st.rerun()
+			if st.button('◀ 收起',key='sidebar_collapse',use_container_width=_B):st.session_state['sidebar_collapsed']=True;st.rerun()
 			page_link('app.py',label='总览');page_link('pages/1_Projects.py',label='项目');page_link('pages/5_Project_Explorer.py',label='探索');page_link('pages/2_Workbench.py',label='AI 工作台');page_link('pages/3_Approval.py',label='审批');page_link('pages/4_Reports.py',label='报告')
 			if pending:st.markdown(f'<div class="side-pending">待审批 <b>{len(pending)}</b></div>',unsafe_allow_html=_B)
 			st.markdown('<div class="side-rule"></div>',unsafe_allow_html=_B);mode='LLM'if settings.llm_enabled else'离线确定性';root=str(settings.workspace_root);short='workspace/';st.markdown(f'<div class="side-note">运行模式<br><b>{mode}</b></div><div class="side-note" style="margin-top:.55rem" title="{root}">数据目录<br>{short}</div>',unsafe_allow_html=_B)

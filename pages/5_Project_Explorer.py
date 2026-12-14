@@ -33,14 +33,17 @@ st.markdown(
         color: #FFFFFF !important;
     }
     [class*="st-key-node-detail-panel"] {
-        position: fixed !important; top: 3rem; right: 1.2rem; width: min(430px, 42vw);
-        height: calc(100vh - 4.2rem); overflow: auto; z-index: 9999;
-        background: #F6F7F1; border: 1px solid #1B211D; border-radius: 2px;
-        padding: 1rem 1.1rem 1.4rem; box-shadow: 0 10px 34px rgba(27,33,29,.22);
+        position: fixed !important; top: 0; right: 0; width: min(450px, 44vw);
+        height: 100vh; overflow: auto; z-index: 9999; direction: rtl;
+        background: #F6F7F1; border-left: 1px solid #1B211D; border-radius: 0;
+        padding: .65rem 1rem 1rem; box-shadow: -8px 0 28px rgba(27,33,29,.18);
         resize: horizontal;
     }
+    [class*="st-key-node-detail-panel"] > div { direction: ltr; }
     [class*="st-key-node-detail-panel"] .stButton button { min-height: 1.8rem; font-size: .78rem; }
     [class*="st-key-node-detail-panel"] p { max-width: none; }
+    [class*="st-key-detail_toggle"] { position: fixed !important; top: .25rem !important; right: .35rem !important; z-index: 10000 !important; width: auto !important; }
+    [class*="st-key-detail_toggle"] button { background: #1B211D !important; color: #fff !important; border-color: #1B211D !important; padding: .22rem .55rem !important; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -60,11 +63,13 @@ top = st.columns([2.1, 1, 1], gap="large")
 with top[0]:
     view = st.radio("视图", ["架构视图", "调用视图", "数据流视图"], horizontal=True, key="graph_view", label_visibility="collapsed")
 with top[1]:
-    depth_options = [1, 2, 3] if view == "调用视图" else [1, 2]
-    depth = st.selectbox("展开层级", depth_options, index=len(depth_options) - 1 if view == "调用视图" else 1, format_func=lambda value: f"{value} 层" if view == "调用视图" else ("项目 / 一级目录" if value == 1 else "目录 / 文件"), label_visibility="collapsed")
+    if view == "调用视图":
+        depth_label = st.selectbox("展开深度", ["1 层", "2 层", "3 层", "全部"], index=3, label_visibility="collapsed")
+        depth = None if depth_label == "全部" else int(depth_label.split()[0])
+    else:
+        depth = st.selectbox("展开层级", [1, 2], index=0, format_func=lambda value: "项目 / 一级目录" if value == 1 else "目录 / 文件", label_visibility="collapsed")
 with top[2]:
     show_imports = st.checkbox("显示文件依赖", value=False) if view == "架构视图" else False
-    st.caption("点击节点查看详情；拖动右下角调整宽度。")
 
 index_token = graph_service.get_index_token(project_id)
 state_prefix = f"explorer:{project_id}:{view}:{index_token}"
@@ -73,6 +78,11 @@ detail_open_key = f"{state_prefix}:detail_open"
 explanation_key = f"{state_prefix}:explanation"
 edge_pick_key = f"{state_prefix}:edge_pick"
 search_result_key = f"{state_prefix}:search_result"
+flow_explanation_key = f"{state_prefix}:flow_explanation"
+if detail_open_key not in st.session_state:
+    st.session_state[detail_open_key] = True
+current_flow = None
+current_flow_context = {}
 functions = graph_service.get_functions(project_id)
 function_labels = {f"{item['label']} · {item['file_path']}:{item['start_line']}": item["id"] for item in functions}
 default_function = next((label for label in function_labels if "main" in label), next(iter(function_labels), None))
@@ -97,8 +107,10 @@ elif view == "调用视图":
             selected_flow_label = st.selectbox("执行流程", list(flow_labels), index=list(flow_labels).index(default_flow))
             focus_id = flow_labels[selected_flow_label]
             selected_flow = next(flow for flow in flows if flow.flow_id == focus_id)
+            current_flow = selected_flow
             graph = graph_service.get_call_graph_for_flow(project_id, focus_id, depth=depth)
-            st.caption(f"入口证据：{selected_flow.evidence or selected_flow.entry_expression} ｜ 可信度 {selected_flow.confidence:.2f}")
+            current_flow_context = graph.model_dump(mode="json")
+            current_flow_context["flow"] = selected_flow.model_dump(mode="json")
             view_label = "调用视图 · 执行流程"
     else:
         if not function_labels:
@@ -125,7 +137,7 @@ else:
 
 # 搜索框直接位于视图标题下方；左侧不再占用图谱面积。
 st.markdown(f"### {view_label} · {len(graph.nodes)} 个节点 / {len(graph.edges)} 条边")
-query = st.text_input("搜索节点", placeholder="函数、文件或目录名", label_visibility="collapsed")
+query = st.text_input("搜索节点", placeholder="函数、文件或目录名", key="graph_search_query", label_visibility="collapsed")
 if query:
     results = graph_service.search_nodes(project_id, query)
     if results:
@@ -154,6 +166,7 @@ try:
         use_container_width=True,
         on_select="rerun",
         selection_mode="points",
+        config={"scrollZoom": True},
         key=f"graph-chart-{state_prefix}-{focus_id or 'architecture'}",
     )
     points = getattr(getattr(event, "selection", None), "points", None) or []
@@ -161,7 +174,7 @@ try:
         custom = points[0].get("customdata")
         selected_id = custom[0] if isinstance(custom, list) else custom
 except TypeError:
-    st.plotly_chart(figure, use_container_width=True, key=f"graph-chart-{state_prefix}-{focus_id or 'architecture'}")
+    st.plotly_chart(figure, use_container_width=True, config={"scrollZoom": True}, key=f"graph-chart-{state_prefix}-{focus_id or 'architecture'}")
 if selected_id:
     previous = st.session_state.get(selected_node_key)
     st.session_state[selected_node_key] = selected_id
@@ -188,15 +201,30 @@ if graph.edges:
                 st.code(edge.evidence, language="text")
 
 selected_node_id = st.session_state.get(selected_node_key)
-if selected_node_id and st.session_state.get(detail_open_key, True):
-    detail = graph_service.get_node_detail(project_id, selected_node_id)
-    if detail is not None:
-        with st.container(key="node-detail-panel"):
-            head = st.columns([4, 1])
-            head[0].markdown(f"### {detail.label}")
-            if head[1].button("收起", key="close-node-detail", use_container_width=True):
-                st.session_state[detail_open_key] = False
-                st.rerun()
+if st.session_state.get(detail_open_key, True):
+    detail = graph_service.get_node_detail(project_id, selected_node_id) if selected_node_id else None
+    with st.container(key="node-detail-panel"):
+        head = st.columns([1, 7])
+        if head[0].button("▶", key="close-node-detail", help="收起详情"):
+            st.session_state[detail_open_key] = False
+            st.rerun()
+        if detail is not None:
+            head[1].markdown(f"### {detail.label}")
+        else:
+            head[1].markdown("### 节点详情")
+        if current_flow is not None:
+            st.markdown("#### 执行流程说明")
+            st.caption(current_flow.label)
+            if st.button("AI 解释执行流程", key="explain-flow", use_container_width=True):
+                with st.spinner("基于当前执行流的真实调用关系生成解释..."):
+                    try:
+                        st.session_state[flow_explanation_key] = explain_service.explain_path(current_flow_context)
+                    except Exception as exc:
+                        error_block(exc, "执行流程解释失败")
+            if st.session_state.get(flow_explanation_key):
+                st.markdown(st.session_state[flow_explanation_key])
+            st.markdown('<div class="hair"></div>', unsafe_allow_html=True)
+        if detail is not None:
             st.caption(f"{detail.kind} · `{detail.file_path or '—'}`:{detail.start_line or '—'}-{detail.end_line or '—'}")
             metadata = detail.metadata or {}
             if metadata.get("file_count") is not None:
@@ -235,6 +263,12 @@ if selected_node_id and st.session_state.get(detail_open_key, True):
                 st.markdown(st.session_state[explanation_key])
             if not explain_service.available:
                 st.caption("当前为离线模式：显示模板摘要，不会伪装成 LLM 语义解释。")
-            st.caption("拖动右下角调整面板宽度")
+        else:
+            st.caption("选择图中的一个节点查看详情，或在调用视图中查看执行流程说明。")
+
+if not st.session_state.get(detail_open_key, True):
+    if st.button("◀ 详情", key="detail_toggle"):
+        st.session_state[detail_open_key] = True
+        st.rerun()
 
 st.caption("图谱为静态代码关系；调用图只展示可保守解析的 Python 调用，数据流不代表运行时具体值。")

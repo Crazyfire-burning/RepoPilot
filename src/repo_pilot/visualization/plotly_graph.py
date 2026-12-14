@@ -207,7 +207,7 @@ def build_graph_figure(graph: GraphView, selected_node_id: str | None = None, hi
         yaxis={"visible": False, "fixedrange": False},
         legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "x": 0, "font": {"size": 10}},
         dragmode="pan",
-        height=min(1800, max(650, 200 + (sum(1 for node in graph.nodes if node.kind == "file") + 1) * 16)) if graph.view == "architecture" else (720 if len(graph.nodes) > 40 else 600),
+        height=560,
         showlegend=True,
         clickmode="event+select",
     )

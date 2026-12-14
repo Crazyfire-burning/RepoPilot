@@ -268,7 +268,7 @@ class GraphService:
         bundle = self._bundle(project_id)
         return bundle.manifest.cache_token or bundle.manifest.indexed_at
 
-    def get_call_graph_for_flow(self, project_id: str, flow_id: str, depth: int = 2) -> GraphView:
+    def get_call_graph_for_flow(self, project_id: str, flow_id: str, depth: int | None = 2) -> GraphView:
         flow = next((item for item in self.get_execution_flows(project_id) if item.flow_id == flow_id), None)
         if flow is None:
             return GraphView(project_id=project_id, view="call", warnings=["未找到执行流程；不会回退到其他入口或函数。"])
@@ -279,7 +279,7 @@ class GraphService:
     def get_function_neighborhood(self, project_id: str, symbol_id: str, direction: str = "both", depth: int = 1) -> GraphView:
         return self.get_call_graph(project_id, symbol_id, direction, depth=depth)
 
-    def get_call_graph(self, project_id: str, focus_symbol_id: str | None = None, direction: str = "callees", depth: int = 2) -> GraphView:
+    def get_call_graph(self, project_id: str, focus_symbol_id: str | None = None, direction: str = "callees", depth: int | None = 2) -> GraphView:
         bundle = self._bundle(project_id)
         cache_key = (project_id, "call", f"{bundle.manifest.cache_token or bundle.manifest.indexed_at}:{focus_symbol_id}:{direction}:{depth}")
         if cache_key in self._graph_cache:
@@ -319,7 +319,7 @@ class GraphService:
         order = list(roots)
         while queue:
             current, level = queue.popleft()
-            if level >= max(1, min(depth, 4)):
+            if depth is not None and level >= max(1, min(depth, 8)):
                 continue
             for neighbor in adjacency.get(current, []):
                 if neighbor not in seen:
