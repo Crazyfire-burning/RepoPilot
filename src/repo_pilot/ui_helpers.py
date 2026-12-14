@@ -74,6 +74,7 @@ def inject_css()->_A:st.markdown(f'''
         a {{ color: var(--forest); }}
         .sr-only {{ position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }}
         .mast {{ border-bottom: 1px solid var(--rule); padding: 0 0 .32rem; margin: -.15rem 0 .55rem; }}
+        [data-testid="stMarkdownContainer"]:has(> .mast), div:has(> .mast) {{ margin-bottom: 0 !important; }}
         .mast-title {{ font-size: 1.45rem; line-height: 1.05; letter-spacing: -.01em; }}
         .mast p {{ margin: .08rem 0 0; color: var(--muted); font-size: .78rem; max-width: 78ch; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }}
         .mast p:empty {{ display: none; }}
@@ -111,7 +112,7 @@ def inject_css()->_A:st.markdown(f'''
         body:has(.sidebar-collapsed) [data-testid="stAppViewContainer"] {{ grid-template-columns: 0 1fr !important; }}
         body:has(.sidebar-collapsed) [class*="st-key-sidebar_expand"] {{ position: fixed !important; top: .3rem !important; left: .35rem !important; z-index: 10001 !important; width: auto !important; }}
         body:has(.sidebar-collapsed) [class*="st-key-sidebar_expand"] button {{ background: var(--panel) !important; color: var(--ink) !important; border: 1px solid var(--rule-strong) !important; border-radius: 2px !important; padding: .22rem .55rem !important; font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif !important; font-size: .78rem !important; box-shadow: none !important; }}
-        body:has(.sidebar-collapsed) .block-container {{ padding-left: 2.4rem !important; }}
+        body:has(.sidebar-collapsed) .block-container {{ padding-left: 2.9rem !important; }}
         [data-testid="stSidebar"] a {{ color: var(--sidebar-text) !important; text-decoration: none; display: block; padding: .2rem .55rem; border-left: 2px solid transparent; font-family: {BODY} !important; font-size: .84rem !important; }}
         [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] {{ justify-content: center; padding: .35rem .55rem !important; }}
         [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"] > span:last-child {{ display: none !important; }}

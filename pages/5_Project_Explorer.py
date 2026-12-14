@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -34,16 +35,18 @@ st.markdown(
     }
     [class*="st-key-node-detail-panel"] {
         position: fixed !important; top: 0; right: 0; width: min(450px, 44vw);
-        height: 100vh; overflow: auto; z-index: 9999; direction: rtl;
+        height: 100vh; overflow-y: auto; overflow-x: hidden; z-index: 9999; direction: ltr;
         background: #F6F7F1; border-left: 1px solid #1B211D; border-radius: 0;
         padding: .65rem 1rem 1rem; box-shadow: -8px 0 28px rgba(27,33,29,.18);
-        resize: horizontal;
+        scrollbar-gutter: stable;
     }
-    [class*="st-key-node-detail-panel"] > div { direction: ltr; }
+    .rp-panel-grip { position: fixed; width: 6px; z-index: 10002; cursor: ew-resize; background: transparent; }
+    .rp-panel-grip:hover { background: #C9A45C; }
     [class*="st-key-node-detail-panel"] .stButton button { min-height: 1.8rem; font-size: .78rem; }
+    [class*="st-key-close-node-detail"] button { width: 1.9rem !important; height: 1.9rem !important; min-height: 1.9rem !important; padding: 0 !important; border-radius: 999px !important; background: #F6F7F1 !important; color: #1B211D !important; border: 1px solid #AEB8A9 !important; box-shadow: none !important; }
     [class*="st-key-node-detail-panel"] p { max-width: none; }
     [class*="st-key-detail_toggle"] { position: fixed !important; top: .25rem !important; right: .35rem !important; z-index: 10000 !important; width: auto !important; }
-    [class*="st-key-detail_toggle"] button { background: #F6F7F1 !important; color: #1B211D !important; border: 1px solid #AEB8A9 !important; border-radius: 2px !important; padding: .2rem .5rem !important; font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif !important; font-size: .82rem !important; box-shadow: none !important; }
+    [class*="st-key-detail_toggle"] button { width: 2.15rem !important; height: 2.15rem !important; min-height: 2.15rem !important; padding: 0 !important; border-radius: 999px !important; background: #F6F7F1 !important; color: #1B211D !important; border: 1px solid #AEB8A9 !important; font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif !important; font-size: .8rem !important; box-shadow: none !important; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -175,6 +178,69 @@ try:
         selected_id = custom[0] if isinstance(custom, list) else custom
 except TypeError:
     st.plotly_chart(figure, use_container_width=True, config={"scrollZoom": False}, key=f"graph-chart-{state_prefix}-{focus_id or 'architecture'}")
+components.html(
+    """
+    <script>
+    (function(){
+      const pdoc = window.parent.document;
+      const pwin = window.parent;
+      function attach(plot){
+        if(plot.dataset.ctrlZoom === "1") return;
+        plot.dataset.ctrlZoom = "1";
+        plot.addEventListener("wheel", function(ev){
+          if(!ev.ctrlKey || !pwin.Plotly) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          const fl = plot._fullLayout;
+          if(!fl) return;
+          const xr = fl.xaxis.range.slice(), yr = fl.yaxis.range.slice();
+          const rect = plot.getBoundingClientRect();
+          const fx = (ev.clientX - rect.left) / rect.width;
+          const fy = 1 - (ev.clientY - rect.top) / rect.height;
+          const cx = xr[0] + (xr[1] - xr[0]) * fx;
+          const cy = yr[0] + (yr[1] - yr[0]) * fy;
+          const factor = ev.deltaY > 0 ? 1.18 : 0.84;
+          pwin.Plotly.relayout(plot, {
+            "xaxis.range": [cx - (cx - xr[0]) * factor, cx + (xr[1] - cx) * factor],
+            "yaxis.range": [cy - (cy - yr[0]) * factor, cy + (yr[1] - cy) * factor]
+          });
+        }, {passive:false});
+      }
+      function setupPanel(){
+        const panel = pdoc.querySelector('[class*="st-key-node-detail-panel"]');
+        const oldGrip = pdoc.querySelector('.rp-panel-grip');
+        if(!panel){ if(oldGrip) oldGrip.remove(); return; }
+        if(!oldGrip){
+          const grip = pdoc.createElement('div');
+          grip.className = 'rp-panel-grip';
+          pdoc.body.appendChild(grip);
+          const place = () => { const r = panel.getBoundingClientRect(); grip.style.left = (r.left - 3) + "px"; grip.style.top = r.top + "px"; grip.style.height = r.height + "px"; };
+          place();
+          grip.addEventListener("pointerdown", function(ev){
+            ev.preventDefault();
+            const startX = ev.clientX;
+            const startWidth = panel.getBoundingClientRect().width;
+            const move = function(e){
+              const width = Math.min(Math.max(startWidth + (startX - e.clientX), 320), Math.min(900, pwin.innerWidth - 40));
+              panel.style.width = width + "px";
+              place();
+            };
+            const up = function(){ pdoc.removeEventListener("pointermove", move); pdoc.removeEventListener("pointerup", up); };
+            pdoc.addEventListener("pointermove", move);
+            pdoc.addEventListener("pointerup", up);
+          });
+          new MutationObserver(place).observe(panel, {attributes:true, attributeFilter:["style","class"]});
+        }
+      }
+      function scan(){ pdoc.querySelectorAll(".js-plotly-plot").forEach(attach); setupPanel(); }
+      scan();
+      new MutationObserver(scan).observe(pdoc.body, {childList:true, subtree:true});
+    })();
+    </script>
+    """,
+    height=0,
+)
+
 if selected_id:
     previous = st.session_state.get(selected_node_key)
     st.session_state[selected_node_key] = selected_id
@@ -182,7 +248,8 @@ if selected_id:
     if previous != selected_id:
         st.session_state.pop(explanation_key, None)
 
-if st.session_state.get(selected_node_key) not in {node.id for node in graph.nodes}:
+selected_in_graph = st.session_state.get(selected_node_key)
+if selected_in_graph and selected_in_graph not in {node.id for node in graph.nodes}:
     st.session_state.pop(selected_node_key, None)
     st.session_state[detail_open_key] = False
 
