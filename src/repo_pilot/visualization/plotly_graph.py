@@ -115,7 +115,7 @@ def _dataflow_positions(graph: GraphView) -> dict[str, tuple[float, float]]:
     return positions
 
 
-def build_graph_figure(graph: GraphView, selected_node_id: str | None = None) -> go.Figure:
+def build_graph_figure(graph: GraphView, selected_node_id: str | None = None, highlight_ids: set[str] | None = None) -> go.Figure:
     if graph.view == "architecture":
         positions = _architecture_positions(graph)
     elif graph.view == "call":
@@ -186,8 +186,8 @@ def build_graph_figure(graph: GraphView, selected_node_id: str | None = None) ->
                     "size": [20 if node.id == selected_node_id else 14 for node in nodes],
                     "color": color,
                     "line": {
-                        "color": ["#B2492F" if node.id == selected_node_id else "#F6F7F1" for node in nodes],
-                        "width": [2 if node.id == selected_node_id else 1 for node in nodes],
+                        "color": ["#B2492F" if node.id == selected_node_id else "#C9A45C" if node.id in (highlight_ids or set()) else "#F6F7F1" for node in nodes],
+                        "width": [3 if node.id == selected_node_id else 2 if node.id in (highlight_ids or set()) else 1 for node in nodes],
                     },
                 },
                 customdata=[[node.id, node.kind, node.file_path or "", node.start_line or "", node.label] for node in nodes],
@@ -211,4 +211,8 @@ def build_graph_figure(graph: GraphView, selected_node_id: str | None = None) ->
         showlegend=True,
         clickmode="event+select",
     )
+    if selected_node_id and selected_node_id in positions:
+        px, py = positions[selected_node_id]
+        fig.update_xaxes(range=[px - 3.2, px + 3.2])
+        fig.update_yaxes(range=[py - 4.0, py + 4.0])
     return fig

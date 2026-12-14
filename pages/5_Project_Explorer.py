@@ -138,7 +138,15 @@ if query:
     else:
         st.caption("没有匹配节点。")
 
-figure = build_graph_figure(graph, st.session_state.get(selected_node_key))
+pre_selected = st.session_state.get(selected_node_key)
+ancestor_ids: set[str] = set()
+if pre_selected:
+    parent_by_child = {edge.target: edge.source for edge in graph.edges if edge.relation == "contains"}
+    cursor = pre_selected
+    while cursor in parent_by_child and parent_by_child[cursor] not in ancestor_ids:
+        cursor = parent_by_child[cursor]
+        ancestor_ids.add(cursor)
+figure = build_graph_figure(graph, pre_selected, ancestor_ids)
 selected_id = None
 try:
     event = st.plotly_chart(
