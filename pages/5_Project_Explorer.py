@@ -43,7 +43,7 @@ st.markdown(
     [class*="st-key-node-detail-panel"] .stButton button { min-height: 1.8rem; font-size: .78rem; }
     [class*="st-key-node-detail-panel"] p { max-width: none; }
     [class*="st-key-detail_toggle"] { position: fixed !important; top: .25rem !important; right: .35rem !important; z-index: 10000 !important; width: auto !important; }
-    [class*="st-key-detail_toggle"] button { background: #1B211D !important; color: #fff !important; border-color: #1B211D !important; padding: .22rem .55rem !important; }
+    [class*="st-key-detail_toggle"] button { background: #F6F7F1 !important; color: #1B211D !important; border: 1px solid #AEB8A9 !important; border-radius: 2px !important; padding: .2rem .5rem !important; font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif !important; font-size: .82rem !important; box-shadow: none !important; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -166,7 +166,7 @@ try:
         use_container_width=True,
         on_select="rerun",
         selection_mode="points",
-        config={"scrollZoom": True},
+        config={"scrollZoom": False},
         key=f"graph-chart-{state_prefix}-{focus_id or 'architecture'}",
     )
     points = getattr(getattr(event, "selection", None), "points", None) or []
@@ -174,7 +174,7 @@ try:
         custom = points[0].get("customdata")
         selected_id = custom[0] if isinstance(custom, list) else custom
 except TypeError:
-    st.plotly_chart(figure, use_container_width=True, config={"scrollZoom": True}, key=f"graph-chart-{state_prefix}-{focus_id or 'architecture'}")
+    st.plotly_chart(figure, use_container_width=True, config={"scrollZoom": False}, key=f"graph-chart-{state_prefix}-{focus_id or 'architecture'}")
 if selected_id:
     previous = st.session_state.get(selected_node_key)
     st.session_state[selected_node_key] = selected_id

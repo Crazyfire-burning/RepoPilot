@@ -58,7 +58,7 @@ def inject_css()->_A:st.markdown(f'''
         html {{ font-size: 16px; }}
         body, .stApp {{ background: var(--paper); color: var(--ink); font-family: {BODY}; font-size: 14px; line-height: 1.55; }}
         [data-testid="stAppViewContainer"], [data-testid="stMain"] {{ background: var(--paper); padding-top: 0 !important; }}
-        [data-testid="stHeader"] {{ display: none !important; }}
+        [data-testid="stHeader"], [data-testid="stSidebarCollapseButton"] {{ display: none !important; }}
         [data-testid="stToolbar"], #MainMenu, [data-testid="stDecoration"], [data-testid="stSidebarNav"] {{ visibility: hidden; display: none; }}
         .block-container {{ max-width: 1500px; padding: .05rem 1.3rem 1rem 1.3rem !important; }}
         [data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"], .stButton button, input, textarea {{ font-family: {BODY}; font-size: 14px; line-height: 1.55; }}
@@ -73,7 +73,7 @@ def inject_css()->_A:st.markdown(f'''
         p {{ max-width: 76ch; }}
         a {{ color: var(--forest); }}
         .sr-only {{ position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }}
-        .mast {{ border-bottom: 1px solid var(--rule); padding: 0 0 .3rem; margin: -.15rem 0 .25rem; }}
+        .mast {{ border-bottom: 1px solid var(--rule); padding: 0 0 .32rem; margin: -.15rem 0 .55rem; }}
         .mast-title {{ font-size: 1.45rem; line-height: 1.05; letter-spacing: -.01em; }}
         .mast p {{ margin: .08rem 0 0; color: var(--muted); font-size: .78rem; max-width: 78ch; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }}
         .mast p:empty {{ display: none; }}
@@ -110,8 +110,8 @@ def inject_css()->_A:st.markdown(f'''
         body:has(.sidebar-collapsed) [data-testid="stMain"] {{ margin-left: 0 !important; width: 100% !important; }}
         body:has(.sidebar-collapsed) [data-testid="stAppViewContainer"] {{ grid-template-columns: 0 1fr !important; }}
         body:has(.sidebar-collapsed) [class*="st-key-sidebar_expand"] {{ position: fixed !important; top: .3rem !important; left: .35rem !important; z-index: 10001 !important; width: auto !important; }}
-        body:has(.sidebar-collapsed) [class*="st-key-sidebar_expand"] button {{ background: var(--ink) !important; color: #fff !important; border-color: var(--ink) !important; padding: .25rem .6rem !important; }}
-        body:has(.sidebar-collapsed) .block-container {{ padding-left: 3.4rem !important; }}
+        body:has(.sidebar-collapsed) [class*="st-key-sidebar_expand"] button {{ background: var(--panel) !important; color: var(--ink) !important; border: 1px solid var(--rule-strong) !important; border-radius: 2px !important; padding: .22rem .55rem !important; font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif !important; font-size: .78rem !important; box-shadow: none !important; }}
+        body:has(.sidebar-collapsed) .block-container {{ padding-left: 2.4rem !important; }}
         [data-testid="stSidebar"] a {{ color: var(--sidebar-text) !important; text-decoration: none; display: block; padding: .2rem .55rem; border-left: 2px solid transparent; font-family: {BODY} !important; font-size: .84rem !important; }}
         [data-testid="stSidebar"] a span {{ font-family: {BODY} !important; font-size: .84rem !important; }}
         [data-testid="stSidebar"] a:hover {{ color: #FFFFFF !important; background: transparent !important; border-left-color: #788A79; }}
@@ -179,15 +179,26 @@ def inject_css()->_A:st.markdown(f'''
             background: var(--panel) !important; color: var(--ink) !important;
         }}
         [data-testid="stAlertContainer"] {{ border: 0 !important; }}
-        [data-testid="stSelectbox"] .react-aria-ComboBox > div {{
-            border: 1px solid var(--field-rule) !important; border-radius: 2px !important; background: var(--panel) !important;
+        [data-testid="stSelectbox"] .react-aria-ComboBox > div,
+        [data-testid="stMultiSelect"] .react-aria-ComboBox > div,
+        [data-testid="stNumberInput"] .react-aria-NumberField > div {{
+            border: 1px solid var(--field-rule) !important; border-radius: 999px !important; background: var(--panel) !important; padding-left: .9rem !important; padding-right: .9rem !important;
         }}
+        [data-testid="stSelectbox"] [role="listbox"], [data-testid="stMultiSelect"] [role="listbox"] {{ border-radius: 12px !important; overflow: hidden !important; }}
         [class*="st-key-graph_search"] .react-aria-TextField > div {{ border-radius: 999px !important; padding-left: .9rem !important; padding-right: .9rem !important; }}
         [class*="st-key-graph_search"] [data-baseweb="input"],
         [class*="st-key-graph_search"] div:has(> input),
         [class*="st-key-graph_search"] input {{ border-radius: 999px !important; padding-left: .9rem !important; padding-right: .9rem !important; }}
+        [data-testid="stTextInput"] div:has(> input),
+        [data-testid="stTextInput"] [data-baseweb="input"],
+        [data-testid="stTextInput"] input {{
+            border-radius: 999px !important; padding-left: .9rem !important; padding-right: .9rem !important;
+        }}
+        [data-testid="stTextArea"] div:has(> textarea), [data-testid="stTextArea"] textarea {{
+            border-radius: 10px !important;
+        }}
         [data-testid="stTextInput"] div:has(> input), [data-testid="stTextArea"] div:has(> textarea) {{
-            border: 1px solid var(--field-rule) !important; border-radius: 2px !important; background: var(--panel) !important;
+            border: 1px solid var(--field-rule) !important; background: var(--panel) !important;
         }}
                 @media (max-width: 900px) {{
             .block-container {{ padding: .45rem .9rem 2rem; }}
@@ -202,7 +213,7 @@ def sidebar_nav(active:str='home')->_A:
 	collapsed=bool(st.session_state.get('sidebar_collapsed',False))
 	if collapsed:
 		st.markdown('<div class="sidebar-collapsed"></div>',unsafe_allow_html=_B)
-		if st.button('▶ 展开',key='sidebar_expand',use_container_width=False):st.session_state['sidebar_collapsed']=False;st.rerun()
+		if st.button('▶',key='sidebar_expand',help='展开导航',use_container_width=False):st.session_state['sidebar_collapsed']=False;st.rerun()
 	else:
 		with st.sidebar:
 			st.markdown('<div class="brand">RepoPilot</div><div class="brand-sub">代码关系探索 / 辅助修复</div>',unsafe_allow_html=_B)
