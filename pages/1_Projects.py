@@ -162,7 +162,7 @@ with st.expander('导入新项目',expanded=not projects):
 		else:
 			st.caption('内置演示仓库覆盖四种语言、两个可验证的 Bug 样例。')
 			for demo in demos:
-				label=demo.name;description={'python_inventory_bug':'Python / 库存结算越界 Bug（pytest 可验证）','python_cart_bug':'Python / 购物车可变默认参数 Bug（pytest 可验证）','python_task_manager':'Python / 命令行任务管理（项目理解）','java_shop':'Java / 分层订单示例（项目理解）','js_notes':'JavaScript / 笔记应用（项目理解）','cpp_calc':'C/C++ / 计算器与测试（项目理解）'}.get(label,label);columns=st.columns([5,1]);columns[0].markdown(f"**{label}**  \n{description}")
+				label=demo.name;description={'python_inventory_bug':'Python / 库存结算越界 Bug（pytest 可验证）','python_cart_bug':'Python / 购物车可变默认参数 Bug（pytest 可验证）','python_task_manager':'Python / 命令行任务管理（项目理解）','python_gradebook':'Python / 成绩册（架构、调用与数据流解析）','java_shop':'Java / 分层订单示例（项目理解）','js_notes':'JavaScript / 笔记应用（项目理解）','cpp_calc':'C/C++ / 计算器与测试（项目理解）'}.get(label,label);columns=st.columns([5,1]);columns[0].markdown(f"**{label}**  \n{description}")
 				if columns[1].button('导入',key=f"demo-{label}"):
 					try:
 						with st.spinner(f"正在导入 {label}..."):metadata=project_service.import_local_directory(str(demo),label)
