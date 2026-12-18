@@ -16,6 +16,7 @@ _D='project'
 _C='project_id'
 _B=True
 _A=None
+import html as html_lib
 import json,shutil,sys
 from datetime import datetime
 from pathlib import Path
@@ -32,13 +33,17 @@ from repo_pilot.services.project_service import ProjectService
 from repo_pilot.services.report_service import ReportService
 from repo_pilot.services.graph_service import GraphService
 from repo_pilot.services.graph_explain_service import GraphExplainService
+from repo_pilot.services.explanation_service import ExplanationService
+from repo_pilot.services.pipeline_service import AnalysisPipelineService
+from repo_pilot.services.project_chat_service import ProjectChatService
 from repo_pilot.services.task_service import TaskService
 from repo_pilot.workspace.manager import WorkspaceManager
 SERIF='"Iowan Old Style", "Palatino Linotype", "Book Antiqua", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif'
 BODY='"Segoe UI Variable", "Segoe UI", system-ui, sans-serif'
 MONO='"Cascadia Mono", "Cascadia Code", Consolas, monospace'
 @st.cache_resource(show_spinner=_E)
-def _build_services(workspace_root:str)->dict[str,Any]:settings=get_settings();manager=WorkspaceManager(settings);return{'settings':settings,_H:manager,_D:ProjectService(settings,manager),'task':TaskService(settings,manager),_I:ApprovalService(settings,manager),'report':ReportService(settings,manager),'graph':GraphService(settings,manager),'graph_explain':GraphExplainService(settings)}
+def _build_services(workspace_root:str)->dict[str,Any]:
+	settings=get_settings();manager=WorkspaceManager(settings);project=ProjectService(settings,manager);graph=GraphService(settings,manager);report=ReportService(settings,manager);explanation=ExplanationService(settings,manager=manager,graph_service=graph);approval=ApprovalService(settings,manager);return{'settings':settings,_H:manager,_D:project,'task':TaskService(settings,manager,report_service=report,approval_service=approval),_I:approval,'report':report,'graph':graph,'graph_explain':GraphExplainService(settings),'explanation':explanation,'pipeline':AnalysisPipelineService(settings,manager=manager,project_service=project,graph_service=graph,explanation_service=explanation,report_service=report),'chat':ProjectChatService(settings,manager=manager,project_service=project,graph_service=graph,explanation_service=explanation)}
 def get_services()->dict[str,Any]:return _build_services(str(get_settings().workspace_root))
 def inject_css()->_A:st.markdown(f'''
         <style>
@@ -52,9 +57,13 @@ def inject_css()->_A:st.markdown(f'''
             --field-rule: #5D675F;
             --forest: #1E4D3B;
             --forest-deep: #163B2D;
+            --forest-soft: #DCE7DA;
+            --forest-soft-hover: #CFDDCB;
             --rust: #B2492F;
             --brass: #C9A45C;
             --sidebar-text: #C6D0C4;
+            --rp-select-radius: 10px;
+            --rp-dialog-radius: 14px;
         }}
         html {{ font-size: 16px; }}
         body, .stApp {{ background: var(--paper); color: var(--ink); font-family: {BODY}; font-size: 14px; line-height: 1.55; }}
@@ -105,8 +114,13 @@ def inject_css()->_A:st.markdown(f'''
         .brand {{ font-family: {SERIF}; font-size: 1.55rem; font-weight: 600; color: #F2F4EC; letter-spacing: -.02em; line-height: 1.1; }}
         .brand-sub {{ color: #8E9A8D; font-size: .72rem; margin: .2rem 0 1rem; }}
         .side-rule {{ border-top: 1px solid #354039; margin: .7rem 0; }}
-        .side-note {{ color: #8E9A8D; font-size: .72rem; line-height: 1.6; overflow-wrap: anywhere; }}
+        .side-note {{ color: #8E9A8D; font-size: .72rem; line-height: 1.35; overflow-wrap: anywhere; }}
         .side-note b {{ color: #CDD6C9; font-weight: 600; }}
+        [data-testid="stSidebarContent"] {{ display: flex !important; flex-direction: column; }}
+        [data-testid="stSidebarContent"] > div:last-child {{ flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; padding-bottom: 1.2rem !important; }}
+        [data-testid="stSidebarContent"] > div:last-child > div {{ flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }}
+        [data-testid="stSidebarContent"] .stVerticalBlock:has(.rp-side-head) {{ flex: 1 1 auto; min-height: 0; }}
+        [data-testid="stSidebarContent"] .stVerticalBlock:has(.rp-side-head) > [data-testid="stElementContainer"]:has(.side-rule) {{ margin-top: auto; }}
         [data-testid="stSidebar"] {{ background: var(--ink); }}
         body:has(.sidebar-collapsed) [data-testid="stSidebar"] {{ display: none !important; }}
         body:has(.sidebar-collapsed) [data-testid="stMain"] {{ margin-left: 0 !important; width: 100% !important; }}
@@ -132,12 +146,43 @@ def inject_css()->_A:st.markdown(f'''
         .rp-nav-link:hover {{ color: #FFFFFF; background: rgba(255,255,255,.08); }}
         .rp-nav-link.active {{ color: #FFFFFF; border-left-color: var(--brass); background: rgba(255,255,255,.06); }}
         .rp-nav-link svg {{ width: 1.2rem; height: 1.2rem; display: block; }}
+        [data-testid="stSidebar"] a.rp-nav-link {{ display: flex !important; align-items: center; justify-content: flex-start; }}
+        .rp-side-head {{ display: flex; align-items: flex-start; justify-content: space-between; gap: .45rem; margin: .15rem 0 .55rem; }}
+        .rp-side-head .brand {{ line-height: 1.05; }}
+        .rp-nav {{ width: 100%; align-items: stretch; gap: .12rem; margin: .35rem 0 .45rem; }}
+        .rp-nav-link {{ width: 100%; height: auto; justify-content: flex-start; gap: .55rem; padding: .35rem .55rem; border-radius: 2px; }}
+        .rp-nav-link .rp-nav-label {{ font-family: {BODY}; font-size: .86rem; line-height: 1.3; }}
+        .rp-icon-toggle.rp-expand-fixed {{
+            width: auto !important; height: auto !important; min-height: 2rem !important;
+            display: none; align-items: center; gap: .45rem;
+            padding: .25rem .7rem !important; border: 1px solid var(--rule-strong) !important;
+            border-radius: 999px !important; background: var(--panel) !important; color: var(--ink) !important;
+            font-family: {BODY} !important; font-size: .78rem !important; box-shadow: none !important;
+        }}
+        body:has(.sidebar-collapsed) .rp-icon-toggle.rp-expand-fixed,
+        body:has([data-testid="stSidebar"][data-collapsed="true"]) .rp-icon-toggle.rp-expand-fixed {{ display: inline-flex !important; }}
+        .rp-icon-toggle.rp-expand-fixed svg {{ width: 1.05rem; height: 1.05rem; flex: 0 0 auto; }}
+        .rp-expand-name {{ max-width: 15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+        .rp-side-projects-title {{ color: var(--sidebar-muted, #8E9A8D); font-size: .7rem; margin: .65rem 0 .18rem; }}
+        [class*="st-key-rp-side-projects"] {{ max-height: calc(100vh - 24rem); min-height: 1.5rem; overflow-y: auto; overflow-x: hidden; padding-top: .75rem; padding-right: .15rem; scrollbar-gutter: stable; }}
+        [class*="st-key-rp-side-projects"] .stButton button {{
+            width: 100%; justify-content: flex-start; text-align: left;
+            min-height: 2rem !important; padding: .3rem .55rem !important;
+            border: 0 !important;
+            border-radius: 10px !important; background: transparent !important;
+            color: var(--sidebar-text) !important; font-weight: 400 !important;
+            font-family: {BODY} !important; font-size: .86rem !important; box-shadow: none !important;
+        }}
+        [class*="st-key-rp-side-projects"] .stButton button:hover {{ background: rgba(255,255,255,.07) !important; color: #FFFFFF !important; }}
+        [class*="st-key-rp-side-projects"] .stButton button p {{ max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+        [class*="st-key-rp-side-projects"] [class*="st-key-rp-project-active-"] button {{
+            background: rgba(255,255,255,.12) !important; color: #FFFFFF !important;
+        }}
         [data-testid="stSidebar"] [class*="st-key-sidebar_collapse"] {{ display: flex; justify-content: flex-end; }}
         [data-testid="stSidebar"] [class*="st-key-sidebar_collapse"] button {{ width: 2.15rem !important; height: 2.15rem !important; min-height: 2.15rem !important; padding: 0 !important; font-size: 0 !important; background-color: transparent !important; background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjQzZEMEM0iBzdHJva2Utd2lkdGg9IjEuNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSIzIiB5PSI0IiB3aWR0aD0iMTgiIGhlaWdodD0iMTYiIHJ4PSIyIi8+PHBhdGggZD0iTTkgNHYxNiIvPjxwYXRoIGQ9Ik02IDl2NiIvPjwvc3ZnPg==") !important; background-repeat: no-repeat !important; background-position: center !important; background-size: 1.18rem 1.18rem !important; border: 1px solid rgba(198,208,196,.28) !important; border-radius: 999px !important; box-shadow: none !important; }}
         body:has(.sidebar-collapsed) [class*="st-key-sidebar_expand"] button {{ width: 2.15rem !important; height: 2.15rem !important; min-height: 2.15rem !important; padding: 0 !important; font-size: 0 !important; background-color: #F6F7F1 !important; background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUIyMTFEIiBzdHJva2Utd2lkdGg9IjEuNyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSIzIiB5PSI0IiB3aWR0aD0iMTgiIGhlaWdodD0iMTYiIHJ4PSIyIi8+PHBhdGggZD0iTTkgNHYxNiIvPjxwYXRoIGQ9Ik02IDl2NiIvPjwvc3ZnPg==") !important; background-repeat: no-repeat !important; background-position: center !important; background-size: 1.18rem 1.18rem !important; border: 1px solid var(--rule-strong) !important; border-radius: 999px !important; box-shadow: none !important; }}
         [data-testid="stSidebar"] a span {{ font-family: {BODY} !important; font-size: .84rem !important; }}
         [data-testid="stSidebar"] a:hover {{ color: #FFFFFF !important; background: transparent !important; border-left-color: #788A79; }}
-        body:has(.page-home) [data-testid="stSidebar"] a[href=""],
         body:has(.page-projects) [data-testid="stSidebar"] a[href$="Projects"],
         body:has(.page-workbench) [data-testid="stSidebar"] a[href$="Workbench"],
         body:has(.page-approval) [data-testid="stSidebar"] a[href$="Approval"],
@@ -182,14 +227,12 @@ def inject_css()->_A:st.markdown(f'''
         [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"]:hover {{
             color: #FFFFFF !important; border-left-color: #788A79 !important; background: transparent !important;
         }}
-        body:has(.page-home) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href=""],
         body:has(.page-projects) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Projects"],
         body:has(.page-workbench) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Workbench"],
         body:has(.page-approval) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Approval"],
         body:has(.page-reports) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Reports"] {{
             color: #FFFFFF !important; border-left-color: var(--brass) !important; background: transparent !important;
         }}
-        body:has(.page-home) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href=""] span,
         body:has(.page-projects) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Projects"] span,
         body:has(.page-workbench) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Workbench"] span,
         body:has(.page-approval) [data-testid="stSidebar"] [data-testid="stPageLink-NavLink"][href$="Approval"] span,
@@ -222,6 +265,28 @@ def inject_css()->_A:st.markdown(f'''
         [data-testid="stTextInput"] div:has(> input), [data-testid="stTextArea"] div:has(> textarea) {{
             border: 1px solid var(--field-rule) !important; background: var(--panel) !important;
         }}
+        .rp-import-source-title {{ color: var(--muted); font-family: {MONO}; font-size: .7rem; line-height: 1.25; margin: .05rem 0 .35rem; }}
+        [data-testid="stMarkdownContainer"]:has(> .rp-import-source-title) {{ margin-bottom: 0 !important; }}
+        [class*="st-key-rp-import-source"] {{ background: var(--panel) !important; border: 1px solid var(--rule-strong) !important; border-radius: var(--rp-select-radius, 10px) !important; padding: .55rem .75rem !important; }}
+        [class*="st-key-rp-import-source"] [data-testid="stFileUploader"] {{ margin: 0 !important; }}
+        [class*="st-key-rp-import-source"] [data-testid="stFileUploaderDropzone"] {{ border: 0 !important; border-radius: 0 !important; background: transparent !important; padding: .05rem 0 !important; }}
+        [class*="st-key-rp-import-source"] [data-testid="stFileUploaderDropzone"] button p {{ font-size: 0 !important; }}
+        [class*="st-key-rp-import-source"] [data-testid="stFileUploaderDropzone"] button p::after {{ content: "选择文件夹"; font-size: .82rem; font-weight: 600; }}
+        [class*="st-key-rp-import-source"] [data-testid="stFileUploaderDropzoneInstructions"] {{ display: none !important; }}
+        [data-testid="stDialog"] section[role="dialog"] [data-testid="stFileUploaderDropzone"] button {{ min-width: 10rem !important; width: auto !important; justify-content: flex-start !important; text-align: left !important; padding-left: .55rem !important; padding-right: .55rem !important; white-space: nowrap; border-radius: var(--rp-select-radius, 10px) !important; }}
+        [data-testid="stDialog"] section[role="dialog"] [data-testid="stFileUploaderDropzone"] button > div {{ justify-content: flex-start !important; }}
+        [class*="st-key-rp-import-cancel"] button,
+        [class*="st-key-rp-import-start"] button,
+        [class*="st-key-rp-file-picker-confirm"] button {{ border-radius: var(--rp-select-radius, 10px) !important; }}
+        [class*="st-key-rp-import-start"] button[kind="primary"] {{ background: var(--forest-soft) !important; border-color: var(--forest, #1E4D3B) !important; color: var(--forest-deep, #163B2D) !important; }}
+        [class*="st-key-rp-import-start"] button[kind="primary"]:hover {{ background: var(--forest-soft-hover) !important; border-color: var(--forest-deep, #163B2D) !important; color: var(--forest-deep, #163B2D) !important; }}
+        [class*="st-key-rp-import-start"] button:disabled {{ background: var(--panel) !important; border-color: var(--rule, #C6CDC1) !important; color: var(--muted, #5D675F) !important; }}
+        [data-testid="stDialog"] section[role="dialog"] [data-testid="stExpander"] {{ border-radius: var(--rp-select-radius, 10px) !important; }}
+        [data-testid="stDialog"] section[role="dialog"] [data-testid="stFileUploaderFile"] {{ border-radius: var(--rp-select-radius, 10px) !important; }}
+        [data-testid="stDialog"] section[role="dialog"] {{ background: var(--panel) !important; border: 1px solid var(--ink) !important; border-radius: var(--rp-dialog-radius, 14px) !important; box-shadow: 0 16px 40px rgba(27,33,29,.24) !important; }}
+        [data-testid="stDialog"] section[role="dialog"] h2 {{ margin: 0 !important; padding: .7rem 1.35rem .1rem !important; height: auto !important; }}
+        [data-testid="stDialog"] section[role="dialog"] > h2 + div {{ padding-top: .15rem !important; }}
+        [class*="st-key-open_import_dialog"] {{ display: none !important; }}
                 @media (max-width: 900px) {{
             .block-container {{ padding: .45rem .9rem 2rem; }}
             .ledger, .flow {{ grid-template-columns: repeat(2, 1fr); }}
@@ -235,11 +300,42 @@ _SIDEBAR_JS = """
 <script>
 (function(){
   const doc = window.parent.document;
+  const win = window.parent;
+  let observedSidebar = null;
+  let observedPanel = null;
+  const resizeObserver = new ResizeObserver(updateCenter);
+
+  function updateCenter(){
+    const sidebar = doc.querySelector('[data-testid="stSidebar"]');
+    const sideWidth = sidebar ? Math.max(0, sidebar.getBoundingClientRect().width) : 0;
+    const panel = doc.querySelector('[class*="st-key-node-detail-panel"], [class*="st-key-repair-file-panel"]');
+    const rightWidth = panel ? Math.max(0, panel.getBoundingClientRect().width) : 0;
+    const viewportWidth = doc.documentElement.clientWidth || win.innerWidth;
+    const centerWidth = Math.max(0, viewportWidth - sideWidth - rightWidth);
+    doc.documentElement.style.setProperty('--rp-center-x', (sideWidth + centerWidth / 2) + 'px');
+    doc.documentElement.style.setProperty('--rp-center-width', centerWidth + 'px');
+  }
+
+  function observeTargets(){
+    const sidebar = doc.querySelector('[data-testid="stSidebar"]');
+    if(sidebar !== observedSidebar){
+      if(observedSidebar) resizeObserver.unobserve(observedSidebar);
+      observedSidebar = sidebar;
+      if(observedSidebar) resizeObserver.observe(observedSidebar);
+    }
+    const panel = doc.querySelector('[class*="st-key-node-detail-panel"], [class*="st-key-repair-file-panel"]');
+    if(panel !== observedPanel){
+      if(observedPanel) resizeObserver.unobserve(observedPanel);
+      observedPanel = panel;
+      if(observedPanel) resizeObserver.observe(observedPanel);
+    }
+  }
+
   function bind(){
-    doc.querySelectorAll('.rp-icon-toggle').forEach(function(btn){
+    doc.querySelectorAll('.rp-icon-toggle, .rp-nav-import').forEach(function(btn){
       if(btn.dataset.rpBound === '1') return;
       btn.dataset.rpBound = '1';
-      btn.addEventListener('click', function(){
+      btn.addEventListener('click', function(ev){
         const target = btn.dataset.target;
         if(target === 'sidebar_collapse'){
           const native = doc.querySelector('[data-testid="stSidebarCollapseButton"] button');
@@ -250,43 +346,71 @@ _SIDEBAR_JS = """
           if(native){ native.click(); return; }
         }
         const hidden = doc.querySelector('[class*="st-key-' + target + '"] button');
-        if(hidden) hidden.click();
+        if(hidden){
+          if(btn.classList.contains('rp-nav-import')) ev.preventDefault();
+          hidden.click();
+        }
       });
     });
+    observeTargets();
+    updateCenter();
   }
   bind();
-  new MutationObserver(bind).observe(doc.body, {childList:true, subtree:true});
+  win.addEventListener('resize', updateCenter);
+  new MutationObserver(bind).observe(doc.body, {childList:true, subtree:true, attributes:true, attributeFilter:['style','class','data-collapsed']});
 })();
 </script>
 """
 
 def _sidebar_links(active:str)->str:
 	items=[
-		('home','/','总览','<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-7h5v7"/>'),
-		('projects','/Projects','项目','<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/>'),
 		('explorer','/Project_Explorer','探索','<circle cx="6" cy="5" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="6" cy="19" r="2"/><path d="M8 5h4a2 2 0 0 1 2 2v3M8 19h4a2 2 0 0 0 2-2v-3M12 12h4"/>'),
-		('workbench','/Workbench','AI 工作台','<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/><path d="M9 17h6"/>'),
-		('approval','/Approval','审批','<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2"/><path d="M8.5 13.5l2.2 2.2 4.3-4.3"/>'),
-		('reports','/Reports','报告','<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4"/><path d="M9 12h6M9 16h6"/>'),
+		('repair','/Repair','修复','<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2"/><path d="M8.5 13.5l2.2 2.2 4.3-4.3"/>'),
+		('projects','/Projects','项目导入','<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/>'),
 	]
+	if active in {'workbench','approval','reports'}:
+		active='repair'
 	links=[]
 	for key,href,label,path in items:
 		cls='rp-nav-link active'if key==active else'rp-nav-link'
-		links.append(f'<a class="{cls}" href="{href}" title="{label}" aria-label="{label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{path}</svg></a>')
+		action=''
+		if key=='projects':
+			cls+=' rp-nav-import';action=' data-target="open_import_dialog"'
+		links.append(f'<a class="{cls}" href="{href}" title="{label}" aria-label="{label}"{action}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{path}</svg><span class="rp-nav-label">{label}</span></a>')
 	return '<nav class="rp-nav" aria-label="主导航">' + ''.join(links) + '</nav>'
 
-def sidebar_nav(active:str='home')->_A:
-	settings=get_settings();services=get_services();pending=services['task'].list_pending_approvals()
-	st.markdown(f'<button class="rp-icon-toggle rp-expand-fixed" data-target="sidebar_expand" title="展开导航" aria-label="展开导航">{_PANEL_ICON}</button>',unsafe_allow_html=_B)
+def _request_import_dialog()->_A:
+	st.session_state['_rp_import_dialog_open']=True
+	st.session_state.pop('_rp_file_picker_open',_B)
+	st.session_state.pop('_rp_file_picker_pending',_B)
+
+def sidebar_nav(active:str='explorer')->_A:
+	settings=get_settings();services=get_services();pending=services['task'].list_pending_approvals();projects=services['project'].list_projects();project_id=st.session_state.get('selected_project_id')
+	if not project_id or not any(item.get('project_id')==project_id for item in projects):project_id=projects[0]['project_id']if projects else''
+	project=next((item for item in projects if item.get('project_id')==project_id),None)or{}
+	project_name=project.get('name')or'RepoPilot'
+	st.markdown(f'<button class="rp-icon-toggle rp-expand-fixed" data-target="sidebar_expand" title="展开导航 · {html_lib.escape(str(project_name))}" aria-label="展开导航"><span>{_PANEL_ICON}</span><span class="rp-expand-name">{html_lib.escape(str(project_name))}</span></button>',unsafe_allow_html=_B)
 	with st.sidebar:
-		st.markdown('<div class="brand">RepoPilot</div><div class="brand-sub">代码关系探索 / 辅助修复</div>',unsafe_allow_html=_B)
-		st.markdown(f'<div class="rp-toggle-wrap"><button class="rp-icon-toggle" data-target="sidebar_collapse" title="收起导航" aria-label="收起导航">{_PANEL_ICON}</button></div>',unsafe_allow_html=_B)
+		st.markdown(f'<div class="rp-side-head"><div class="brand">RepoPilot</div><button class="rp-icon-toggle" data-target="sidebar_collapse" title="收起导航" aria-label="收起导航">{_PANEL_ICON}</button></div>',unsafe_allow_html=_B)
 		st.markdown(_sidebar_links(active),unsafe_allow_html=_B)
+		st.markdown('<div class="rp-side-projects-title">项目记录</div>',unsafe_allow_html=_B)
+		with st.container(key='rp-side-projects'):
+			if not projects:st.caption('暂无项目')
+			for item in projects:
+				item_id=str(item.get('project_id')or'');is_active=item_id==project_id
+				key=f"rp-project-active-{item_id}"if is_active else f"rp-project-{item_id}"
+				if st.button(escape_md(item.get('name')or item_id),key=key,use_container_width=_B,type='secondary'):
+					st.session_state['selected_project_id']=item_id
+					st.rerun()
 		if pending:st.markdown(f'<div class="side-pending">待审批 <b>{len(pending)}</b></div>',unsafe_allow_html=_B)
-		st.markdown('<div class="side-rule"></div>',unsafe_allow_html=_B);mode='LLM'if settings.llm_enabled else'离线确定性';root=str(settings.workspace_root);short='workspace/';st.markdown(f'<div class="side-note">运行模式<br><b>{mode}</b></div><div class="side-note" style="margin-top:.55rem" title="{root}">数据目录<br>{short}</div>',unsafe_allow_html=_B)
+		st.markdown('<div class="side-rule"></div>',unsafe_allow_html=_B);mode='LLM'if settings.llm_enabled else'离线确定性';root=str(settings.workspace_root);short='workspace/';st.markdown(f'<div class="side-note">运行模式<br><b>{mode}</b></div><div class="side-note" style="margin-top:.2rem" title="{root}">数据目录<br>{short}</div>',unsafe_allow_html=_B)
+		st.button('打开项目导入',key='open_import_dialog',on_click=_request_import_dialog)
 	st.markdown('<div class="sidebar-expanded"></div>',unsafe_allow_html=_B)
 	components.html(_SIDEBAR_JS,height=0)
 	st.markdown(f'<div class="page-{active}" aria-hidden="true"></div>',unsafe_allow_html=_B)
+	if st.session_state.get('_rp_import_dialog_open'):
+		from repo_pilot.import_dialog import show_import_dialog
+		show_import_dialog(services)
 def page_link(page:str,label:str,icon:str|_A=_A)->_A:
 	'多页导航链接；侧栏使用 Material 图标，文字仅作为可访问名称。'
 	if icon:
@@ -301,7 +425,7 @@ def hero(title:str,subtitle:str,badges:list[str]|_A=_A)->_A:st.markdown(f'<h1 cl
 def project_selector(*,key:str='project_select',sidebar:bool=_B,label:str='当前项目')->str|_A:
 	services=get_services();projects=services[_D].list_projects()
 	if not projects:st.info('还没有项目，请先在「项目管理」导入一个仓库。');return
-	labels={f"{item["name"]} · {item[_C]}":item[_C]for item in projects};current=st.session_state.get(_F);options=list(labels);default_index=next((index for(index,item)in enumerate(projects)if item[_C]==current),0);container=st.sidebar if sidebar else st;choice=container.selectbox(label,options,index=default_index,key=key);project_id=labels[choice];st.session_state[_F]=project_id;return project_id
+	labels={f"{item["name"]} · {item[_C]}":item[_C]for item in projects};current=selected_project_id();options=list(labels);default_index=next((index for(index,item)in enumerate(projects)if item[_C]==current),0);container=st.sidebar if sidebar else st;choice=container.selectbox(label,options,index=default_index,key=f"{key}:{current}");project_id=labels[choice];st.session_state[_F]=project_id;return project_id
 def selected_project_id()->str|_A:
 	services=get_services();projects=services[_D].list_projects()
 	if not projects:return
@@ -373,5 +497,10 @@ def rollback_application(project_id:str,run_id:str)->int:
 	services[_D].reindex(project_id);return restored
 def show_error(message:str|_A)->_A:
 	if message:st.error(message)
+def escape_md(value:Any)->str:
+	text=str(value or'')
+	for character in('\\','`','*','_','[',']'):
+		text=text.replace(character,'\\'+character)
+	return text
 def friendly_checks(checks:list[dict[str,Any]])->list[dict[str,Any]]:labels={'name':'检查项','kind':'类型',_G:'状态','ok':'结果','detail':'说明','message':'说明','severity':'严重程度','confidence':'置信度',_P:'耗时(ms)'};return[{labels.get(key,key):value for(key,value)in check.items()}for check in checks]
 def lexer_for(language:str)->str:J='markdown';I='yaml';H='toml';G='json';F='cpp';E='tsx';D='typescript';C='javascript';B='java';A='python';mapping={A:A,B:B,C:C,D:D,E:E,'c':'c',F:F,G:G,H:H,I:I,J:J};return mapping.get(language or'','text')

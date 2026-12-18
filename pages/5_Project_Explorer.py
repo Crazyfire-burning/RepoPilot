@@ -1,4 +1,4 @@
-"""项目探索：架构图、Python 调用图与函数级数据流。"""
+"""项目探索：原有节点架构图、运行控制流图与右侧讲解。"""
 
 from __future__ import annotations
 
@@ -14,15 +14,18 @@ sys.path.insert(0, str(ROOT / "src"))
 from repo_pilot.ui_helpers import (  # noqa: E402
     _PANEL_ICON,
     error_block,
+    escape_md,
     get_services,
     hero,
     inject_css,
-    project_selector,
+    selected_project_id,
     sidebar_nav,
 )
+from repo_pilot.file_selector import render_file_selector  # noqa: E402
+from repo_pilot.qa_dialog import show_qa_dialog  # noqa: E402
 from repo_pilot.visualization.plotly_graph import build_graph_figure  # noqa: E402
 
-st.set_page_config(page_title="项目探索 / RepoPilot", page_icon="◫", layout="wide")
+st.set_page_config(page_title="探索 / RepoPilot", page_icon="◫", layout="wide")
 inject_css()
 sidebar_nav("explorer")
 st.markdown(
@@ -50,102 +53,155 @@ st.markdown(
     [class*="st-key-node-detail-header"] [data-testid="stCaptionContainer"] { margin: 0 !important; padding: 0 !important; line-height: 1.25 !important; font-size: .68rem !important; }
     [class*="st-key-node-detail-header"] [data-testid="stCaptionContainer"] p { margin: 0 !important; line-height: 1.25 !important; }
     [class*="st-key-close-node-detail"] button { width: 1.9rem !important; height: 1.9rem !important; min-height: 1.9rem !important; padding: 0 !important; border-radius: 999px !important; background: #F6F7F1 !important; color: #1B211D !important; border: 1px solid #AEB8A9 !important; box-shadow: none !important; }
-    [class*="st-key-node-detail-panel"] p { max-width: none; }
+    [class*="st-key-node-detail-panel"] p { max-width: none; margin: .18rem 0 !important; line-height: 1.42 !important; }
+    [class*="st-key-node-detail-panel"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+    [class*="st-key-node-detail-panel"] h4 { font-size: 1rem !important; line-height: 1.2 !important; margin: .35rem 0 .15rem !important; }
+    [class*="st-key-node-detail-panel"] [data-testid="stCaptionContainer"] { margin-bottom: .08rem !important; }
+    [class*="st-key-node-detail-panel"] [data-testid="stMarkdownContainer"] ul,
+    [class*="st-key-node-detail-panel"] [data-testid="stMarkdownContainer"] ol { margin: .12rem 0 .3rem !important; padding-left: 1.1rem !important; }
+    [class*="st-key-node-detail-panel"] [data-testid="stMarkdownContainer"] li { margin: .08rem 0 !important; line-height: 1.48 !important; }
+    [class*="st-key-node-detail-panel"] [data-testid="stExpander"] { margin: .35rem 0 !important; }
+    body:has([class*="st-key-node-detail-panel"]) .block-container { padding-right: var(--rp-right-pad, 470px) !important; }
     .rp-detail-fixed { position: fixed; top: .3rem; right: .35rem; z-index: 10000; color: #1B211D; border: 0; background: transparent; }
     .rp-panel-close { width: 1.9rem; height: 1.9rem; color: #1B211D; border: 0; background: transparent; }
     [class*="st-key-detail_toggle"], [class*="st-key-close-node-detail"] { display: none !important; }
     [class*="st-key-detail_toggle"] { position: fixed !important; top: .25rem !important; right: .35rem !important; z-index: 10000 !important; width: auto !important; }
     [class*="st-key-detail_toggle"] button { width: 2.15rem !important; height: 2.15rem !important; min-height: 2.15rem !important; padding: 0 !important; border-radius: 999px !important; background: #F6F7F1 !important; color: #1B211D !important; border: 1px solid #AEB8A9 !important; font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif !important; font-size: .8rem !important; box-shadow: none !important; }
+    [class*="st-key-open_qa"] { position: fixed !important; bottom: 1.1rem !important; left: var(--rp-center-x, 50vw) !important; transform: translateX(-50%); z-index: 950; width: auto !important; }
+    [class*="st-key-open_qa"] button { width: 2.75rem !important; height: 2.75rem !important; min-height: 2.75rem !important; padding: 0 !important; border-radius: 999px !important; background: var(--forest, #1E4D3B) !important; color: #F4F6EF !important; border: 0 !important; box-shadow: 0 2px 8px rgba(27,33,29,.18) !important; }
+    [class*="st-key-open_qa"] button:hover { background: var(--forest-deep, #163B2D) !important; color: #FFFFFF !important; }
+    [class*="st-key-open_qa"] button p { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0,0,0,0) !important; white-space: nowrap !important; border: 0 !important; }
+    body:has(.page-explorer) [data-testid="stMain"] [data-testid="stSelectbox"] [data-testid="stWidgetLabel"],
+    body:has(.page-explorer) [data-testid="stMain"] [data-testid="stRadio"] [data-testid="stWidgetLabel"] { min-height: 0 !important; height: auto !important; line-height: 1.2 !important; margin-bottom: .1rem !important; padding: 0 !important; }
+    body:has(.page-explorer) [data-testid="stMain"] [data-testid="stSelectbox"] [data-testid="stWidgetLabel"] p,
+    body:has(.page-explorer) [data-testid="stMain"] [data-testid="stRadio"] [data-testid="stWidgetLabel"] p { line-height: 1.2 !important; margin: 0 !important; }
+    body:has(.page-explorer) [data-testid="stMain"] h3 { padding: 0 0 .25rem !important; margin: 0 !important; font-size: 1rem !important; line-height: 1.2 !important; }
+    body:has(.page-explorer) [data-testid="stMain"] [data-testid="stMarkdownContainer"]:has(h3) { margin: 0 !important; min-height: 0 !important; }
+    body:has(.page-explorer) .mast { margin-bottom: .2rem !important; padding-bottom: .15rem !important; }
+    body:has(.page-explorer) .block-container { padding-bottom: .3rem !important; }
     </style>
     """,
     unsafe_allow_html=True,
 )
-hero("项目探索", "")
+hero("探索", "")
 
 services = get_services()
 graph_service = services["graph"]
-explain_service = services["graph_explain"]
-project_id = project_selector(key="explore_project", sidebar=False)
+explanation_service = services["explanation"]
+project_id = selected_project_id()
 if not project_id:
     st.info("请先在「项目管理」导入一个仓库。")
     st.stop()
 
-# 视图与展开层级同一行，节省首屏高度。
-top = st.columns([2.1, 1, 1], gap="large")
-with top[0]:
-    view = st.radio("视图", ["架构视图", "调用视图", "数据流视图"], horizontal=True, key="graph_view", label_visibility="collapsed")
-with top[1]:
-    if view == "调用视图":
-        depth_label = st.selectbox("展开深度", ["1 层", "2 层", "3 层", "全部"], index=3, label_visibility="collapsed")
-        depth = None if depth_label == "全部" else int(depth_label.split()[0])
-    else:
-        depth = st.selectbox("展开层级", [1, 2], index=0, format_func=lambda value: "项目 / 一级目录" if value == 1 else "目录 / 文件", label_visibility="collapsed")
-with top[2]:
-    show_imports = st.checkbox("显示文件依赖", value=False) if view == "架构视图" else False
-
 index_token = graph_service.get_index_token(project_id)
+prewarm_key = f"explorer:prewarmed:{project_id}:{index_token}"
+if not st.session_state.get(prewarm_key):
+    try:
+        with st.spinner("正在准备节点与功能说明..."):
+            explanation_service.prewarm(project_id)
+        st.session_state[prewarm_key] = True
+    except Exception as exc:
+        st.caption(f"说明预生成暂不可用：{exc}")
+
+# 视图与展开层级同一行，节省首屏高度。
+if st.session_state.get("graph_view") in {"调用视图", "数据流视图"}:
+    st.session_state["graph_view"] = "运行视图" if st.session_state.get("graph_view") == "调用视图" else "架构视图"
+pending_arch_level = st.session_state.pop("_pending_arch_level", None)
+if pending_arch_level in {"文件级", "函数级"}:
+    st.session_state["arch_level"] = pending_arch_level
+top = st.columns([1.35, 1.65], gap="small", vertical_alignment="center")
+with top[0]:
+    view_col, level_col = st.columns([1.2, 0.8], gap="small", vertical_alignment="center")
+    with view_col:
+        view = st.radio("视图", ["架构视图", "运行视图"], horizontal=True, key="graph_view", label_visibility="collapsed")
+    arch_level = "文件级"
+    if view == "架构视图":
+        with level_col:
+            arch_level = st.radio("架构层级", ["文件级", "函数级"], horizontal=True, key="arch_level", label_visibility="collapsed")
+    depth = 2
+
 state_prefix = f"explorer:{project_id}:{view}:{index_token}"
 selected_node_key = f"{state_prefix}:selected_node_id"
 detail_open_key = f"{state_prefix}:detail_open"
-explanation_key = f"{state_prefix}:explanation"
 edge_pick_key = f"{state_prefix}:edge_pick"
 search_result_key = f"{state_prefix}:search_result"
-flow_explanation_key = f"{state_prefix}:flow_explanation"
 if detail_open_key not in st.session_state:
     st.session_state[detail_open_key] = True
 current_flow = None
-current_flow_context = {}
 functions = graph_service.get_functions(project_id)
 function_labels = {f"{item['label']} · {item['file_path']}:{item['start_line']}": item["id"] for item in functions}
 default_function = next((label for label in function_labels if "main" in label), next(iter(function_labels), None))
+preferred_file = None
+if default_function:
+    default_function_id = function_labels.get(default_function)
+    default_function_item = next((item for item in functions if item["id"] == default_function_id), None)
+    if default_function_item is not None:
+        preferred_file = default_function_item.get("file_path")
 focus_id = None
+active_file = None
+show_imports = False
+
+with top[1]:
+    if view == "运行视图":
+        depth_label = st.selectbox("展开深度", ["1 层", "2 层", "3 层", "全部"], index=3)
+        depth = None if depth_label == "全部" else int(depth_label.split()[0])
+    elif arch_level == "函数级":
+        active_file = render_file_selector(
+            project_id,
+            services["project"],
+            preferred_file=preferred_file,
+            selected_node_key=selected_node_key,
+            selected_node_id=st.session_state.get(selected_node_key),
+            state_key=f"arch_file:{project_id}",
+        )
+        if active_file:
+            selected_for_level = st.session_state.get(selected_node_key)
+            if not selected_for_level or not str(selected_for_level).startswith(("file:", "symbol:")):
+                st.session_state[selected_node_key] = f"file:{active_file}"
+    else:
+        show_imports = st.checkbox("显示文件依赖", value=False)
 
 if view == "架构视图":
-    graph = graph_service.get_architecture_graph(project_id, depth=depth)
-    if not show_imports:
-        graph = graph.model_copy(update={"edges": [edge for edge in graph.edges if edge.relation != "imports"]})
-    view_label = "架构视图"
-elif view == "调用视图":
+    if arch_level == "函数级":
+        if not active_file:
+            st.info("请选择一个文件以查看函数级架构。")
+            st.stop()
+        graph = graph_service.get_function_architecture_graph(project_id, active_file)
+        view_label = "架构视图 · 函数级"
+    else:
+        graph = graph_service.get_architecture_graph(project_id, depth=depth)
+        if not show_imports:
+            graph = graph.model_copy(update={"edges": [edge for edge in graph.edges if edge.relation != "imports"]})
+        view_label = "架构视图"
+elif view == "运行视图":
     flows = [flow for flow in graph_service.get_execution_flows(project_id) if flow.resolution == "resolved" and flow.entry_symbol_id]
-    mode = st.radio("调用探索模式", ["功能执行流程", "指定函数局部关系"], horizontal=True, key="call_mode")
-    if mode == "功能执行流程":
+    mode_row = st.columns([1.35, 1.65], gap="small", vertical_alignment="center")
+    with mode_row[0]:
+        mode = st.radio("运行视图模式", ["功能运行", "指定函数局部关系"], horizontal=True, key="call_mode")
+    if mode == "功能运行":
         if not flows:
-            st.info("暂未识别到可靠执行入口。请切到「指定函数局部关系」手动选择函数。")
+            mode_row[1].info("暂未识别到可靠执行入口。请切到「指定函数局部关系」手动选择函数。")
             graph = graph_service.get_call_graph(project_id, None, "callees", depth=depth)
-            view_label = "调用视图 · 执行流程"
+            view_label = "运行视图 · 功能运行"
         else:
             flow_labels = {f"{flow.label} · {flow.entry_kind}": flow.flow_id for flow in flows}
             default_flow = next((label for label in flow_labels if "main" in label.lower()), next(iter(flow_labels)))
-            selected_flow_label = st.selectbox("执行流程", list(flow_labels), index=list(flow_labels).index(default_flow))
+            with mode_row[1]:
+                selected_flow_label = st.selectbox("功能运行", list(flow_labels), index=list(flow_labels).index(default_flow))
             focus_id = flow_labels[selected_flow_label]
             selected_flow = next(flow for flow in flows if flow.flow_id == focus_id)
             current_flow = selected_flow
             graph = graph_service.get_call_graph_for_flow(project_id, focus_id, depth=depth)
-            current_flow_context = graph.model_dump(mode="json")
-            current_flow_context["flow"] = selected_flow.model_dump(mode="json")
-            view_label = "调用视图 · 执行流程"
+            view_label = "运行视图 · 功能运行"
     else:
         if not function_labels:
-            st.info("当前项目没有可展示的 Python 函数。")
+            mode_row[1].info("当前项目没有可展示的 Python 函数。")
             st.stop()
-        controls = st.columns([2.3, 1.7], gap="large")
-        focus_label = controls[0].selectbox("聚焦函数", list(function_labels), index=list(function_labels).index(default_function) if default_function else 0)
+        with mode_row[1]:
+            focus_label = st.selectbox("聚焦函数", list(function_labels), index=list(function_labels).index(default_function) if default_function else 0)
         focus_id = function_labels[focus_label]
-        controls[1].caption("函数局部关系：显示指定函数的直接上下游，不代表完整功能执行流程。")
         graph = graph_service.get_function_neighborhood(project_id, focus_id, "both", depth=depth)
-        view_label = "调用视图 · 函数局部关系"
-else:
-    if not function_labels:
-        st.info("当前项目没有可展示的 Python 函数。")
-        st.stop()
-    controls = st.columns([2, 1], gap="large")
-    focus_label = controls[0].selectbox("函数范围", list(function_labels), index=list(function_labels).index(default_function) if default_function else 0)
-    focus_id = function_labels[focus_label]
-    base_graph = graph_service.get_dataflow_graph(project_id, focus_id)
-    variable_names = sorted({node.label for node in base_graph.nodes if node.kind in {"parameter", "variable", "return"}})
-    variable = controls[1].selectbox("变量过滤", ["全部变量"] + variable_names)
-    graph = graph_service.get_dataflow_graph(project_id, focus_id, None if variable == "全部变量" else variable)
-    view_label = "数据流视图"
+        view_label = "运行视图 · 指定函数局部关系"
 
 # 搜索框直接位于视图标题下方；左侧不再占用图谱面积。
 st.markdown(f"### {view_label} · {len(graph.nodes)} 个节点 / {len(graph.edges)} 条边")
@@ -156,7 +212,17 @@ if query:
         labels = {f"{item['label']} · {item['kind']}": item["id"] for item in results}
         picked = st.selectbox("搜索结果", list(labels), key=search_result_key)
         if st.button("定位搜索结果", use_container_width=False):
-            st.session_state[selected_node_key] = labels[picked]
+            picked_id = labels[picked]
+            if view == "架构视图" and (picked_id.startswith("symbol:") or picked_id.startswith("file:")):
+                picked_file = picked_id[len("file:"):] if picked_id.startswith("file:") else None
+                if picked_id.startswith("symbol:"):
+                    picked_detail = graph_service.get_node_detail(project_id, picked_id)
+                    picked_file = picked_detail.file_path if picked_detail is not None else None
+                if picked_id.startswith("symbol:"):
+                    st.session_state["_pending_arch_level"] = "函数级"
+                if picked_file:
+                    st.session_state[f"arch_file:{project_id}"] = picked_file
+            st.session_state[selected_node_key] = picked_id
             st.session_state[detail_open_key] = True
             st.rerun()
     else:
@@ -218,12 +284,16 @@ components.html(
       function setupPanel(){
         const panel = pdoc.querySelector('[class*="st-key-node-detail-panel"]');
         const oldGrip = pdoc.querySelector('.rp-panel-grip');
-        if(!panel){ if(oldGrip) oldGrip.remove(); return; }
-        if(!oldGrip){
+        if(!panel){ if(oldGrip) oldGrip.remove(); pdoc.documentElement.style.removeProperty('--rp-right-pad'); return; }
+        pdoc.documentElement.style.setProperty('--rp-right-pad', (panel.getBoundingClientRect().width + 18) + "px");
+        if(oldGrip && oldGrip._rpPanel !== panel) oldGrip.remove();
+        const currentGrip = pdoc.querySelector('.rp-panel-grip');
+        if(!currentGrip){
           const grip = pdoc.createElement('div');
           grip.className = 'rp-panel-grip';
+          grip._rpPanel = panel;
           pdoc.body.appendChild(grip);
-          const place = () => { const r = panel.getBoundingClientRect(); grip.style.left = (r.left - 3) + "px"; grip.style.top = r.top + "px"; grip.style.height = r.height + "px"; };
+              const place = () => { const r = panel.getBoundingClientRect(); grip.style.left = (r.left - 3) + "px"; grip.style.top = r.top + "px"; grip.style.height = r.height + "px"; pdoc.documentElement.style.setProperty('--rp-right-pad', (r.width + 18) + "px"); };
           place();
           grip.addEventListener("pointerdown", function(ev){
             ev.preventDefault();
@@ -239,6 +309,12 @@ components.html(
             pdoc.addEventListener("pointerup", up);
           });
           new MutationObserver(place).observe(panel, {attributes:true, attributeFilter:["style","class"]});
+          if(pwin.ResizeObserver) new pwin.ResizeObserver(place).observe(panel);
+        } else {
+          const r = panel.getBoundingClientRect();
+          currentGrip.style.left = (r.left - 3) + "px";
+          currentGrip.style.top = r.top + "px";
+          currentGrip.style.height = r.height + "px";
         }
       }
       function scan(){ pdoc.querySelectorAll(".js-plotly-plot").forEach(attach); setupPanel(); }
@@ -252,10 +328,10 @@ components.html(
 
 if selected_id:
     previous = st.session_state.get(selected_node_key)
-    st.session_state[selected_node_key] = selected_id
-    st.session_state[detail_open_key] = True
     if previous != selected_id:
-        st.session_state.pop(explanation_key, None)
+        st.session_state[selected_node_key] = selected_id
+        st.session_state[detail_open_key] = True
+        st.rerun()
 
 selected_in_graph = st.session_state.get(selected_node_key)
 if selected_in_graph and selected_in_graph not in {node.id for node in graph.nodes}:
@@ -287,65 +363,94 @@ if st.session_state.get(detail_open_key, True):
                 st.session_state[detail_open_key] = False
                 st.rerun()
             if detail is not None:
-                head[1].markdown(f"#### {detail.label}")
-                head[1].caption(f"{detail.kind} · `{detail.file_path or '—'}`:{detail.start_line or '—'}-{detail.end_line or '—'}")
+                head[1].markdown(f"#### {escape_md(detail.label)}")
                 metadata = detail.metadata or {}
-                if metadata.get("file_count") is not None:
-                    head[1].caption(f"文件数：{metadata['file_count']} ｜ 子目录：{metadata.get('child_count', 0)}")
+                meta_bits = [str(detail.kind)]
+                if detail.file_path:
+                    location = f"`{detail.file_path}`"
+                    if detail.start_line or detail.end_line:
+                        location += f":{detail.start_line or '—'}–{detail.end_line or '—'}"
+                    meta_bits.append(location)
                 if metadata.get("language"):
-                    head[1].caption(f"语言：{metadata['language']} ｜ 行数：{metadata.get('lines', '—')} ｜ 大小：{metadata.get('size_bytes', '—')} B")
+                    meta_bits.append(str(metadata["language"]))
+                if metadata.get("lines") is not None:
+                    meta_bits.append(f"{metadata['lines']} 行")
+                if metadata.get("size_bytes") is not None:
+                    meta_bits.append(f"{metadata['size_bytes']} B")
+                if metadata.get("file_count") is not None:
+                    meta_bits.append(f"文件 {metadata['file_count']}")
+                if metadata.get("child_count") is not None and str(detail.kind) != "file":
+                    meta_bits.append(f"子目录 {metadata['child_count']}")
+                head[1].caption(" · ".join(meta_bits))
             else:
                 head[1].markdown("#### 节点详情")
                 head[1].caption("选择图中的一个节点查看详情。")
         if current_flow is not None:
             st.markdown("#### 执行流程说明")
-            st.caption(current_flow.label)
-            if st.button("AI 解释执行流程", key="explain-flow", use_container_width=True):
-                with st.spinner("基于当前执行流的真实调用关系生成解释..."):
+            st.caption(escape_md(current_flow.label))
+            try:
+                flow_explanation = explanation_service.flow_explanation(project_id, current_flow.flow_id)
+                st.markdown(flow_explanation["text"])
+            except Exception as exc:
+                error_block(exc, "读取功能说明失败")
+            if explanation_service.available:
+                if st.button("AI 精炼功能说明", key="explain-flow", use_container_width=True):
                     try:
-                        st.session_state[flow_explanation_key] = explain_service.explain_path(current_flow_context)
+                        with st.spinner("基于当前功能的真实调用关系精炼说明..."):
+                            explanation_service.flow_explanation(
+                                project_id, current_flow.flow_id, use_llm=True, refresh=True
+                            )
+                        st.rerun()
                     except Exception as exc:
-                        error_block(exc, "执行流程解释失败")
-            if st.session_state.get(flow_explanation_key):
-                st.markdown(st.session_state[flow_explanation_key])
+                        error_block(exc, "功能说明精炼失败")
             st.markdown('<div class="hair"></div>', unsafe_allow_html=True)
         if detail is not None:
-            if detail.signature:
-                st.code(detail.signature, language="text")
-            if detail.docstring:
-                st.markdown(detail.docstring[:1000])
+            try:
+                node_explanation = explanation_service.node_explanation(project_id, detail.id)
+                st.markdown("#### 节点说明")
+                st.markdown(node_explanation["text"])
+            except Exception as exc:
+                error_block(exc, "读取节点说明失败")
             if detail.source:
                 with st.expander("源码片段", expanded=False):
                     st.code(detail.source, language="python" if detail.language == "python" else "text")
-            if detail.callers:
-                st.markdown("**调用者**")
-                for item in detail.callers[:6]:
-                    st.caption(f"{item['label']} · 第 {item['line']} 行")
-            if detail.callees:
-                st.markdown("**被调用**")
-                for item in detail.callees[:6]:
-                    st.caption(f"{item['label']} · 第 {item['line']} 行")
-            if detail.incoming or detail.outgoing:
-                st.markdown("**关系**")
-                for edge in detail.incoming[:6]:
-                    st.caption(f"← {edge.relation} · {edge.file_path}:{edge.line}")
-                for edge in detail.outgoing[:6]:
-                    st.caption(f"→ {edge.relation} · {edge.file_path}:{edge.line}")
-            if st.button("AI 解释当前节点", use_container_width=True):
-                with st.spinner("基于当前节点与真实源码生成解释..."):
+            if explanation_service.available:
+                if st.button("AI 精炼当前节点", use_container_width=True):
                     try:
-                        st.session_state[explanation_key] = explain_service.explain_node(detail.model_dump())
+                        with st.spinner("基于当前节点与真实源码精炼说明..."):
+                            explanation_service.node_explanation(
+                                project_id, detail.id, use_llm=True, refresh=True
+                            )
+                        st.rerun()
                     except Exception as exc:
-                        error_block(exc, "解释失败")
-            if st.session_state.get(explanation_key):
-                st.markdown("#### 解释")
-                st.markdown(st.session_state[explanation_key])
-            if not explain_service.available:
-                st.caption("当前为离线模式：显示模板摘要，不会伪装成 LLM 语义解释。")
+                        error_block(exc, "节点说明精炼失败")
 if not st.session_state.get(detail_open_key, True):
     st.markdown(f'<button class="rp-icon-toggle rp-detail-fixed" data-target="detail_toggle" title="展开详情" aria-label="展开详情">{_PANEL_ICON}</button>', unsafe_allow_html=True)
     if st.button(" ", key="detail_toggle", help="展开详情"):
         st.session_state[detail_open_key] = True
         st.rerun()
 
-st.caption("图谱为静态代码关系；调用图只展示可保守解析的 Python 调用，数据流不代表运行时具体值。")
+if st.button(
+    "询问 CodeAgent",
+    icon=":material/arrow_upward:",
+    key=f"open_qa_{project_id}",
+    type="primary",
+):
+    st.session_state["_rp_qa_dialog_open"] = True
+    st.rerun()
+
+if st.session_state.get("_rp_qa_dialog_open"):
+    bits: list[str] = []
+    if selected_node_id:
+        current_node = next((node for node in graph.nodes if node.id == selected_node_id), None)
+        if current_node is not None:
+            bits.append(current_node.label)
+    if current_flow is not None:
+        bits.append("功能 " + current_flow.label)
+    show_qa_dialog(
+        services,
+        project_id,
+        selected_node_id=selected_node_id,
+        selected_flow_id=current_flow.flow_id if current_flow is not None else None,
+        context_label=" · ".join(bits) or None,
+    )

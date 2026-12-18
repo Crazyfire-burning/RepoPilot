@@ -22,12 +22,13 @@ import streamlit as st
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
 from repo_pilot.language.registry import display_name
-from repo_pilot.ui_helpers import error_block,flash,format_bytes,format_time,get_services,hero,inject_css,language_text,lexer_for,page_link,render_flash,sidebar_nav,status_label
+from repo_pilot.import_dialog import open_import_dialog
+from repo_pilot.ui_helpers import error_block,flash,format_bytes,format_time,get_services,hero,inject_css,language_text,lexer_for,page_link,render_flash,selected_project_id,sidebar_nav,status_label
 st.set_page_config(page_title='项目管理 / RepoPilot',page_icon='◫',layout='wide')
 inject_css()
 sidebar_nav('projects')
 render_flash()
-hero('项目管理','导入、切换和管理仓库。source/ 只读，working/ 用于修复。')
+hero('项目管理','')
 services=get_services()
 project_service=services['project']
 manager=services['manager']
@@ -45,9 +46,11 @@ def _render_tree_html(node:dict,*,budget:list[int]|_B=_B,depth:int=0)->str:
 		if child.get('type')=='dir':parts.append(f"<li><b>{name}</b>{_render_tree_html(child,budget=budget,depth=depth+1)}</li>")
 		else:parts.append(f"<li>{name}</li>")
 	parts.append('</ul>');return''.join(parts)
+import_actions=st.columns([1,.22])
+import_actions[1].button('导入项目',icon=':material/folder_open:',key='projects-open-import',type=_G,use_container_width=_A,on_click=open_import_dialog)
 st.markdown('## 当前项目')
 if projects:
-	labels={f"{item[_C]} / {item[_D]}":item[_D]for item in projects};current=st.session_state.get(_E);default_index=next((index for(index,item)in enumerate(projects)if item[_D]==current),0);choice=st.selectbox('选择项目',list(labels),index=default_index,key='projects_page_select');project_id=labels[choice];st.session_state[_E]=project_id
+	labels={f"{item[_C]} / {item[_D]}":item[_D]for item in projects};current=selected_project_id();default_index=next((index for(index,item)in enumerate(projects)if item[_D]==current),0);choice=st.selectbox('选择项目',list(labels),index=default_index,key=f'projects_page_select:{current}');project_id=labels[choice];st.session_state[_E]=project_id
 	try:project=project_service.get_project(project_id);summary=project_service.get_summary(project_id)
 	except Exception as exc:error_block(exc,'读取项目失败');st.stop()
 	metrics=st.columns(4);metrics[0].metric('文件数',project.get('file_count',0));metrics[1].metric('代码行',summary.get('total_lines',0));metrics[2].metric('符号数',summary.get('symbol_count',0));metrics[3].metric('索引状态',{'ready':'就绪','error':'失败','none':'未建立'}.get(project.get(_K,'none'),project.get(_K)));st.caption(f"语言构成：{language_text(project.get(_L)or{})} ｜ 大小：{format_bytes(project.get("total_bytes",0))} ｜ 导入时间：{format_time(project.get(_M))} ｜ 运行次数：{project.get("run_count",0)}");action_cols=st.columns([1.1,1.1,1.,1.])
@@ -137,35 +140,4 @@ if projects:
 		registered_ids={command[_F]for command in commands};candidates=[item for item in discovered if item[_F]not in registered_ids]
 		if candidates:st.dataframe([{'ID':item[_F],'说明':item['label'],'命令':' '.join(item['argv']),'类型':item['kind']}for item in candidates],use_container_width=_A,hide_index=_A)
 		else:st.caption('没有新的候选命令。')
-with st.expander('导入新项目',expanded=not projects):
-	tab_local,tab_upload,tab_demo=st.tabs(['本机目录','上传目录','内置演示项目'])
-	with tab_local:
-		with st.form('import_local_form'):path=st.text_input('本机项目路径',placeholder='D:\\projects\\my_python_app');name=st.text_input(_P,placeholder='留空则使用目录名');submitted=st.form_submit_button('导入并建立索引',type=_G)
-		if submitted:
-			if not path.strip():st.error('请输入项目路径。')
-			else:
-				try:
-					with st.spinner('正在复制项目、生成 working/ 并建立索引...'):metadata=project_service.import_local_directory(path.strip(),name.strip()or _B)
-					st.session_state[_E]=metadata[_D];flash(f"项目「{metadata[_C]}」导入完成。下一步：到项目探索查看架构、调用和数据流。");st.rerun()
-				except Exception as exc:error_block(exc,'导入失败')
-	with tab_upload:
-		uploaded=st.file_uploader('选择整个项目文件夹（保留相对路径）',accept_multiple_files='directory',key='directory_upload');upload_name=st.text_input(_P,key='upload_name')
-		if uploaded:st.caption(f"已选择 {len(uploaded)} 个文件；上传路径会经过安全校验，拒绝绝对路径与 `..`。")
-		if st.button('上传并导入',type=_G,disabled=not uploaded):
-			try:
-				with st.spinner('正在校验路径、写入 source/ 并建立索引...'):metadata=project_service.import_uploaded_directory(uploaded,upload_name.strip()or _B)
-				st.session_state[_E]=metadata[_D];flash(f"项目「{metadata[_C]}」导入完成。下一步：到项目探索查看架构、调用和数据流。");st.rerun()
-			except Exception as exc:error_block(exc,'上传导入失败')
-	with tab_demo:
-		demo_root=ROOT/'demo_projects';demos=sorted([item for item in demo_root.iterdir()if item.is_dir()])if demo_root.exists()else[]
-		if not demos:st.info('未找到 demo_projects/ 目录。')
-		else:
-			st.caption('内置演示仓库覆盖四种语言、两个可验证的 Bug 样例。')
-			for demo in demos:
-				label=demo.name;description={'python_inventory_bug':'Python / 库存结算越界 Bug（pytest 可验证）','python_cart_bug':'Python / 购物车可变默认参数 Bug（pytest 可验证）','python_task_manager':'Python / 命令行任务管理（项目理解）','python_gradebook':'Python / 成绩册（架构、调用与数据流解析）','java_shop':'Java / 分层订单示例（项目理解）','js_notes':'JavaScript / 笔记应用（项目理解）','cpp_calc':'C/C++ / 计算器与测试（项目理解）'}.get(label,label);columns=st.columns([5,1]);columns[0].markdown(f"**{label}**  \n{description}")
-				if columns[1].button('导入',key=f"demo-{label}"):
-					try:
-						with st.spinner(f"正在导入 {label}..."):metadata=project_service.import_local_directory(str(demo),label)
-						st.session_state[_E]=metadata[_D];flash(f"演示项目「{label}」导入完成。下一步：到项目探索查看架构、调用和数据流。");st.rerun()
-					except Exception as exc:error_block(exc,'导入失败')
-if not projects:st.caption('还没有项目。使用上方「导入新项目」开始。')
+if not projects:st.caption('还没有项目。点击右上方「导入项目」开始。')

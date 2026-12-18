@@ -20,6 +20,10 @@ NODE_COLORS = {
     "variable": "#AEB8A9",
     "return": "#B2492F",
 }
+FUNCTION_PALETTE = [
+    "#2F6F5E", "#3D6FA8", "#9A5B2E", "#7B5EA7", "#B2492F", "#4F7D46",
+    "#8A5A13", "#3F7F8F", "#A2557D", "#5E6B8A", "#6B7F3A", "#8B4E3C",
+]
 RELATION_COLORS = {
     "contains": "#C6CDC1",
     "imports": "#5D675F",
@@ -141,7 +145,7 @@ def build_graph_figure(graph: GraphView, selected_node_id: str | None = None, hi
                 showlegend=False,
             )
         )
-        if edge.relation != "imports":
+        if graph.view != "architecture" and edge.relation != "imports":
             fig.add_annotation(
                 x=target[0],
                 y=target[1],
@@ -161,6 +165,8 @@ def build_graph_figure(graph: GraphView, selected_node_id: str | None = None, hi
             )
 
     for kind, color in NODE_COLORS.items():
+        if kind in {"function", "method", "class"}:
+            continue
         nodes = [node for node in graph.nodes if node.kind == kind]
         if not nodes:
             continue
@@ -190,9 +196,68 @@ def build_graph_figure(graph: GraphView, selected_node_id: str | None = None, hi
                         "width": [3 if node.id == selected_node_id else 2 if node.id in (highlight_ids or set()) else 1 for node in nodes],
                     },
                 },
+                selected={"marker": {"opacity": 1}},
+                unselected={"marker": {"opacity": 1}},
                 customdata=[[node.id, node.kind, node.file_path or "", node.start_line or "", node.label] for node in nodes],
                 hovertemplate="<b>%{customdata[4]}</b><br>%{customdata[1]} · %{customdata[2]}:%{customdata[3]}<extra></extra>",
                 name=kind,
+                showlegend=True,
+            )
+        )
+
+    identity_nodes = [node for node in graph.nodes if node.kind in {"function", "method", "class"}]
+    if identity_nodes:
+        x = [positions.get(node.id, (0, 0))[0] for node in identity_nodes]
+        y = [positions.get(node.id, (0, 0))[1] for node in identity_nodes]
+        text = [
+            (node.qualified_name or node.label)[:32]
+            for node in identity_nodes
+        ]
+        fig.add_trace(
+            go.Scatter(
+                x=x,
+                y=y,
+                mode="markers+text",
+                text=text,
+                textposition="top center",
+                textfont={
+                    "family": "Segoe UI, system-ui, sans-serif",
+                    "size": 8 if len(graph.nodes) > 40 else 10,
+                    "color": "#1B211D",
+                },
+                marker={
+                    "size": [20 if node.id == selected_node_id else 14 for node in identity_nodes],
+                    "color": [
+                        FUNCTION_PALETTE[index % len(FUNCTION_PALETTE)]
+                        for index in range(len(identity_nodes))
+                    ],
+                    "line": {
+                        "color": [
+                            "#B2492F"
+                            if node.id == selected_node_id
+                            else "#C9A45C"
+                            if node.id in (highlight_ids or set())
+                            else "#F6F7F1"
+                            for node in identity_nodes
+                        ],
+                        "width": [
+                            3
+                            if node.id == selected_node_id
+                            else 2
+                            if node.id in (highlight_ids or set())
+                            else 1
+                            for node in identity_nodes
+                        ],
+                    },
+                },
+                selected={"marker": {"opacity": 1}},
+                unselected={"marker": {"opacity": 1}},
+                customdata=[
+                    [node.id, node.kind, node.file_path or "", node.start_line or "", node.label]
+                    for node in identity_nodes
+                ],
+                hovertemplate="<b>%{customdata[4]}</b><br>%{customdata[1]} · %{customdata[2]}:%{customdata[3]}<extra></extra>",
+                name="函数 / 类（颜色区分节点）",
                 showlegend=True,
             )
         )
@@ -207,7 +272,7 @@ def build_graph_figure(graph: GraphView, selected_node_id: str | None = None, hi
         yaxis={"visible": False, "fixedrange": False},
         legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "x": 0, "font": {"size": 10}},
         dragmode="pan",
-        height=560,
+        height=530,
         showlegend=True,
         clickmode="event+select",
     )

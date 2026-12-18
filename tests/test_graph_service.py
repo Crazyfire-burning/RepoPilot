@@ -118,3 +118,58 @@ def test_invalid_focus_does_not_fallback_to_another_function(services, import_de
     graph = graph_service.get_call_graph(metadata["project_id"], "symbol:missing", "callees", 2)
     assert graph.nodes == []
     assert any("未回退" in warning or "不存在" in warning for warning in graph.warnings)
+
+
+def test_function_architecture_graph_uses_file_root_and_function_leaves(services, import_demo):
+    metadata = import_demo("python_task_manager", "函数架构")
+    project_id = metadata["project_id"]
+    graph = services["graph"].get_function_architecture_graph(
+        project_id, "taskmanager/models.py"
+    )
+    assert graph.view == "architecture"
+    assert graph.nodes[0].kind == "file"
+    assert graph.nodes[0].file_path == "taskmanager/models.py"
+    classes = [node for node in graph.nodes if node.kind == "class"]
+    methods = [node for node in graph.nodes if node.kind == "method"]
+    assert any(node.label.endswith("Task") for node in classes)
+    assert {node.label for node in methods} >= {"Task.complete", "Task.to_dict"}
+    assert all(
+        edge.relation == "contains" and edge.source in graph.node_map and edge.target in graph.node_map
+        for edge in graph.edges
+    )
+    assert any(
+        node.kind == "method"
+        and node.parent_id
+        and graph.node_map[node.parent_id].kind == "class"
+        for node in graph.nodes
+    )
+
+
+def test_architecture_figure_is_undirected(services, import_demo):
+    from repo_pilot.visualization.plotly_graph import build_graph_figure
+
+    metadata = import_demo("python_inventory_bug", "无向架构")
+    graph = services["graph"].get_architecture_graph(metadata["project_id"])
+    figure = build_graph_figure(graph)
+    assert not any(bool(annotation.showarrow) for annotation in figure.layout.annotations)
+
+
+def test_call_graph_function_nodes_have_identity_colors(services, import_demo):
+    from repo_pilot.visualization.plotly_graph import build_graph_figure
+
+    metadata = import_demo("python_inventory_bug", "节点颜色")
+    project_id = metadata["project_id"]
+    flow = next(
+        item
+        for item in services["graph"].get_execution_flows(project_id)
+        if "main()" in item.label
+    )
+    graph = services["graph"].get_call_graph_for_flow(project_id, flow.flow_id, depth=3)
+    figure = build_graph_figure(graph)
+    function_trace = next(
+        trace for trace in figure.data if trace.name == "函数 / 类（颜色区分节点）"
+    )
+    colors = list(function_trace.marker.color)
+    assert len(colors) >= 3
+    assert len(set(colors)) == len(colors)
+    assert any(bool(annotation.showarrow) for annotation in figure.layout.annotations)

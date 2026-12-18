@@ -58,6 +58,7 @@ class GraphService:
     def get_functions(self, project_id: str) -> list[dict[str, Any]]:
         bundle = self._bundle(project_id)
         analysis = self._analysis(project_id, bundle)
+        symbols = {item.symbol_id: item for item in bundle.symbols}
         return [
             {
                 "id": f"symbol:{item.symbol_id}",
@@ -66,10 +67,19 @@ class GraphService:
                 "class_name": item.class_name,
                 "file_path": item.file_path,
                 "start_line": item.start_line,
+                "end_line": item.end_line,
                 "signature": item.signature,
+                "parameters": item.parameters,
+                "return_type": item.return_type,
+                "kind": "method" if item.class_name else "function",
+                "docstring": getattr(symbols.get(item.symbol_id), "docstring", None),
             }
             for item in analysis.functions
         ]
+
+    def get_python_analysis(self, project_id: str) -> PythonAnalysis:
+        bundle = self._bundle(project_id)
+        return self._analysis(project_id, bundle)
 
     def get_entrypoints(self, project_id: str) -> list[dict[str, Any]]:
         return [
@@ -267,6 +277,145 @@ class GraphService:
     def get_index_token(self, project_id: str) -> str:
         bundle = self._bundle(project_id)
         return bundle.manifest.cache_token or bundle.manifest.indexed_at
+
+    def get_function_architecture_graph(
+        self, project_id: str, file_path: str | None = None
+    ) -> GraphView:
+        """函数级架构图：代码文件为根，类和函数为节点，函数/方法为叶子。"""
+        bundle = self._bundle(project_id)
+        files = {record.path: record for record in bundle.files}
+        if not file_path:
+            file_path = next(
+                (
+                    record.path
+                    for record in bundle.files
+                    if not record.is_binary and record.path.endswith(".py")
+                ),
+                None,
+            )
+        if not file_path or file_path not in files:
+            return GraphView(
+                project_id=project_id,
+                view="architecture",
+                warnings=["请选择一个可展示的代码文件。"],
+                focus_id=None,
+            )
+        record = files[file_path]
+        token = bundle.manifest.cache_token or bundle.manifest.indexed_at
+        cache_key = (project_id, "architecture-functions", f"{token}:{file_path}")
+        if cache_key in self._graph_cache:
+            return self._graph_cache[cache_key]
+
+        file_node = GraphNode(
+            id=f"file:{file_path}",
+            label=file_path.rsplit("/", 1)[-1],
+            kind="file",
+            file_path=file_path,
+            language=record.language,
+            start_line=1,
+            end_line=max(1, record.lines),
+            metadata={
+                "size_bytes": record.size_bytes,
+                "language": record.language,
+                "lines": record.lines,
+            },
+        )
+        nodes: list[GraphNode] = [file_node]
+        edges: list[GraphEdge] = []
+        if file_path.endswith(".py") and not record.is_binary:
+            class_symbols = [
+                item
+                for item in bundle.symbols
+                if item.file_path == file_path and item.kind == "class"
+            ]
+            class_by_name: dict[str, str] = {}
+            for symbol in sorted(
+                class_symbols, key=lambda item: (item.start_line, item.qualified_name)
+            ):
+                parent_id = file_node.id
+                node_id = f"symbol:{symbol.symbol_id}"
+                nodes.append(
+                    GraphNode(
+                        id=node_id,
+                        label=symbol.qualified_name or symbol.name,
+                        kind="class",
+                        file_path=file_path,
+                        start_line=symbol.start_line,
+                        end_line=symbol.end_line,
+                        parent_id=parent_id,
+                        language="python",
+                        qualified_name=symbol.qualified_name or symbol.name,
+                        signature=symbol.signature,
+                        docstring=symbol.docstring,
+                        metadata={"class_name": symbol.name},
+                    )
+                )
+                edges.append(
+                    GraphEdge(
+                        id=_edge_id("contains", parent_id, node_id),
+                        source=parent_id,
+                        target=node_id,
+                        relation="contains",
+                        file_path=file_path,
+                        resolution="resolved",
+                        confidence="high",
+                    )
+                )
+                class_by_name[symbol.name] = node_id
+            analysis = self._analysis(project_id, bundle)
+            for function in analysis.functions:
+                if function.file_path != file_path:
+                    continue
+                parent_id = file_node.id
+                if function.class_name and function.class_name in class_by_name:
+                    parent_id = class_by_name[function.class_name]
+                node_id = f"symbol:{function.symbol_id}"
+                symbol = next(
+                    (item for item in bundle.symbols if item.symbol_id == function.symbol_id),
+                    None,
+                )
+                nodes.append(
+                    GraphNode(
+                        id=node_id,
+                        label=function.qualified_name or function.name,
+                        kind="method" if function.class_name else "function",
+                        file_path=file_path,
+                        start_line=function.start_line,
+                        end_line=function.end_line,
+                        parent_id=parent_id,
+                        language="python",
+                        qualified_name=function.qualified_name,
+                        signature=function.signature,
+                        docstring=getattr(symbol, "docstring", None),
+                        scope_symbol_id=function.symbol_id,
+                        metadata={
+                            "parameters": function.parameters,
+                            "class_name": function.class_name,
+                        },
+                    )
+                )
+                edges.append(
+                    GraphEdge(
+                        id=_edge_id("contains", parent_id, node_id),
+                        source=parent_id,
+                        target=node_id,
+                        relation="contains",
+                        file_path=file_path,
+                        resolution="resolved",
+                        confidence="high",
+                    )
+                )
+        warnings = [] if file_path.endswith(".py") else ["该文件不是 Python 文件，函数级视图只显示文件节点。"]
+        graph = GraphView(
+            project_id=project_id,
+            view="architecture",
+            nodes=nodes,
+            edges=edges,
+            warnings=warnings,
+            focus_id=file_node.id,
+        )
+        self._graph_cache[cache_key] = graph
+        return graph
 
     def get_call_graph_for_flow(self, project_id: str, flow_id: str, depth: int | None = 2) -> GraphView:
         flow = next((item for item in self.get_execution_flows(project_id) if item.flow_id == flow_id), None)
@@ -509,6 +658,25 @@ class GraphService:
                 continue
             if query in item.name.lower() or query in item.qualified_name.lower():
                 results.append({"id": f"symbol:{item.symbol_id}", "label": item.qualified_name, "kind": "method" if item.class_name else "function", "file_path": item.file_path})
+        seen_ids = {item["id"] for item in results}
+        for symbol in bundle.symbols:
+            if symbol.kind != "class":
+                continue
+            if kind and kind != "class":
+                continue
+            if symbol.file_path and (query in symbol.name.lower() or query in (symbol.qualified_name or "").lower()):
+                result_id = f"symbol:{symbol.symbol_id}"
+                if result_id in seen_ids:
+                    continue
+                results.append(
+                    {
+                        "id": result_id,
+                        "label": symbol.qualified_name or symbol.name,
+                        "kind": "class",
+                        "file_path": symbol.file_path,
+                    }
+                )
+                seen_ids.add(result_id)
         return results[:50]
 
     def _find_node(self, project_id: str, node_id: str) -> GraphNode | None:
@@ -517,7 +685,37 @@ class GraphService:
             analysis = self._analysis(project_id, bundle)
             target = node_id.removeprefix("symbol:")
             function = next((item for item in analysis.functions if item.symbol_id == target), None)
-            return self._function_node(function) if function else None
+            if function:
+                node = self._function_node(function)
+                symbol = next(
+                    (item for item in bundle.symbols if item.symbol_id == target), None
+                )
+                if symbol is not None and symbol.docstring:
+                    node = node.model_copy(update={"docstring": symbol.docstring})
+                return node
+            symbol = next(
+                (
+                    item
+                    for item in bundle.symbols
+                    if item.symbol_id == target and item.kind == "class"
+                ),
+                None,
+            )
+            if symbol is not None:
+                return GraphNode(
+                    id=node_id,
+                    label=symbol.qualified_name or symbol.name,
+                    kind="class",
+                    file_path=symbol.file_path,
+                    start_line=symbol.start_line,
+                    end_line=symbol.end_line,
+                    language=symbol.language,
+                    qualified_name=symbol.qualified_name,
+                    signature=symbol.signature,
+                    docstring=symbol.docstring,
+                    metadata={"class_name": symbol.name},
+                )
+            return None
         if node_id.startswith("fact:"):
             bundle = self._bundle(project_id)
             analysis = self._analysis(project_id, bundle)

@@ -23,6 +23,7 @@ class ProjectService:
 	def __init__(self,settings:Settings|_A=_A,manager:WorkspaceManager|_A=_A)->_A:self.settings=settings or get_settings();self.manager=manager or WorkspaceManager(self.settings)
 	def import_local_directory(self,source_path:str,name:str|_A=_A)->dict[str,Any]:metadata=self.manager.import_local_directory(source_path,name);return self._after_import(metadata)
 	def import_uploaded_directory(self,files:Iterable[object],name:str|_A=_A)->dict[str,Any]:metadata=self.manager.import_uploaded_directory(files,name);return self._after_import(metadata)
+	def unique_project_name(self,name:str)->str:return self.manager.unique_project_name(name)
 	def _after_import(self,metadata:dict[str,Any])->dict[str,Any]:
 		project_id=metadata['project_id']
 		try:build_index(project_id,self.settings);return self.get_project(project_id)

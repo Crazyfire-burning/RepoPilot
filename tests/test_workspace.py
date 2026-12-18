@@ -144,6 +144,25 @@ def test_upload_traversal_and_files(isolated_workspace, tmp_path):
     assert any("拒绝非法上传路径" in warning for warning in outcome.warnings)
 
 
+def test_import_assigns_numbered_unique_names(services):
+    class Upload:
+        def __init__(self, name: str, data: bytes):
+            self.name = name
+            self._data = data
+
+        def getbuffer(self):
+            return self._data
+
+    def uploaded():
+        return [Upload("main.py", b"print('ok')\n")]
+
+    first = services["project"].import_uploaded_directory(uploaded())
+    second = services["project"].import_uploaded_directory(uploaded())
+    third = services["project"].import_uploaded_directory(uploaded())
+    assert [item["name"] for item in (first, second, third)] == ["上传项目", "上传项目（1）", "上传项目（2）"]
+    assert services["project"].unique_project_name("上传项目") == "上传项目（3）"
+
+
 def test_normalize_rel_path():
     assert normalize_rel_path("src/app.py") == "src/app.py"
     assert normalize_rel_path("./src//app.py") == "src/app.py"

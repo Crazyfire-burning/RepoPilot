@@ -38,10 +38,16 @@ def services(isolated_workspace):
     from repo_pilot.services.project_service import ProjectService
     from repo_pilot.services.report_service import ReportService
     from repo_pilot.services.task_service import TaskService
+    from repo_pilot.services.explanation_service import ExplanationService
+    from repo_pilot.services.graph_service import GraphService
+    from repo_pilot.services.pipeline_service import AnalysisPipelineService
+    from repo_pilot.services.project_chat_service import ProjectChatService
     from repo_pilot.workspace.manager import WorkspaceManager
 
     settings = get_settings()
     manager = WorkspaceManager(settings)
+    graph = GraphService(settings, manager)
+    explanation = ExplanationService(settings, manager=manager, graph_service=graph)
     return {
         "settings": settings,
         "manager": manager,
@@ -49,6 +55,23 @@ def services(isolated_workspace):
         "approval": ApprovalService(settings, manager),
         "report": ReportService(settings, manager),
         "task": TaskService(settings, manager),
+        "graph": graph,
+        "explanation": explanation,
+        "pipeline": AnalysisPipelineService(
+            settings,
+            manager=manager,
+            project_service=ProjectService(settings, manager),
+            graph_service=graph,
+            explanation_service=explanation,
+            report_service=ReportService(settings, manager),
+        ),
+        "chat": ProjectChatService(
+            settings,
+            manager=manager,
+            project_service=ProjectService(settings, manager),
+            graph_service=graph,
+            explanation_service=explanation,
+        ),
     }
 
 
